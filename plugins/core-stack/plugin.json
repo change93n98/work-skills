@@ -1,0 +1,7 @@
+{
+  "name": "core-stack",
+  "displayName": "Core Engineering Stack",
+  "version": "1.0.0",
+  "description": "Universal engineering workflow stack: minimal always-on guardrails, single-entry /change-mode router with 6 playbooks, and directly callable sub-skills (verify-numbers, interrogate, handoff).",
+  "repository": "https://github.com/change93n98/work-skills"
+}
