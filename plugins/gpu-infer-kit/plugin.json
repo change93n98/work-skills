@@ -1,0 +1,7 @@
+{
+  "name": "gpu-infer-kit",
+  "displayName": "GPU Inference & Profiling Kit",
+  "version": "1.0.0",
+  "description": "Daily GPU/accelerator inference, profiling, remote container, and test-script skills for T100/H100/DCU engineering workflows.",
+  "repository": "https://github.com/change93n98/work-skills"
+}

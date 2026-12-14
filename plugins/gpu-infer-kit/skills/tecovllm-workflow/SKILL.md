@@ -1,6 +1,6 @@
 ---
 name: tecovllm-workflow
-description: 在远程 T100 或 H100 节点按平台准备容器、启动 vLLM 服务、跑性能或精度测试及抓 prof。支持构建或更新 T100 TecovLLM 容器、使用已有镜像创建 H100 容器，以及在 T100 采集 dump size。
+description: 在远程 T100 或 H100 节点按平台准备容器、启动 vLLM 服务、跑性能或精度测试及抓 prof，并将已有性能数据整理成 Excel 对比表。支持构建或更新 T100 TecovLLM 容器、使用已有镜像创建 H100 容器，以及在 T100 采集 dump size。
 ---
 
 # TecovLLM 工作流
@@ -38,6 +38,8 @@ description: 在远程 T100 或 H100 节点按平台准备容器、启动 vLLM �
 ## 4. 跑性能测试
 
 按 [性能客户端与固定预热](references/run-performance.md) 执行。使用本次通过 HTTP 获取的 `teco-modeltest` 最新 `vllm` 分支，直接调用原生 `vllm_requests.py`。每次正式客户端脚本执行前，对同一服务先跑一次固定图文预热，再执行本次测试矩阵。
+
+整理已有性能数据或交付 Excel 对比表时，按 [性能结果表模板](references/run-performance.md#性能结果表模板) 对齐测试用例和各配置的指标。
 
 ## 5. 跑精度测试
 

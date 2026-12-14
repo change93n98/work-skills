@@ -1,0 +1,8 @@
+{
+  "name": "dcu-blas-kit",
+  "displayName": "DCU BLAS Benchmark Kit",
+  "version": "1.0.0",
+  "disabled": true,
+  "description": "Hygon DCU (ROCm) rocBLAS and hipBLASLt GEMM unit-benchmark comparison skills (disabled by default; enable on demand).",
+  "repository": "https://github.com/change93n98/work-skills"
+}
