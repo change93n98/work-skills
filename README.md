@@ -7,14 +7,11 @@ Claude Code / Codex 自定义 Skills 集合。主体面向 **海光 DCU (ROCm)**
 | Skill | 简介 |
 |-------|------|
 | [core-stack](plugins/core-stack/README.md) | 普适工程底座插件：常驻底线规则 + `/change-mode` 总入口（6 个剧本）+ `/verify-numbers`、`/interrogate`、`/handoff` |
+| [env-ops-kit](plugins/env-ops-kit/README.md) | 低频运维配置插件（默认关闭，按需开启）：`codex-remote-setup`、`remote-agent-config`、`cc-switch-claude-401`、`install-vscode-server` |
 | [blas-compare](#skill-1-blas-compare---gemm-性能对比) | 在容器内对比基线 / 优化后 rocBLAS 的 GEMM 性能，自动采集 GFLOPS 与耗时并生成对比表 |
 | [blaslt-compare](blaslt-compare/SKILL.md) | hipBLASLt GEMM 性能对比：批量执行 `hipblaslt-bench`，采集 GFLOPS、耗时与 kernel 名称 |
-| [cc-switch-claude-401](#skill-6-cc-switch-claude-401---claude-cli-401-排障) | 修复 cc-switch 启动的 Claude CLI 报 401 / 密钥冲突警告：定位失效 key，把 token 归位到正确的认证字段 |
-| [codex-remote-setup](codex-remote-setup/SKILL.md) | 远程 Codex 配置统一入口：按需处理 SSH HTTP 代理、重连排查，以及 VS Code/Kylin 文件打开与行号跳转 |
 | [who-use-gpu](#skill-8-who-use-gpu---加速卡占用反查) | 反查「节点 X 的物理卡 N 被哪个容器占用」：卡 → 占用进程 PID → `docker top` / cgroup 定位容器名 |
-| [install-vscode-server](install-vscode-server/SKILL.md) | 在远程容器 / 服务器内快速安装 VS Code Server，绕过 Remote 连接时的慢速自动下载 |
 | [llm-prof](#skill-2-llm-prof---大模型推理-profiling-分析) | 启动 vLLM / SGLang 服务跑 bench profiling，分析 trace 输出 prefill / decode 算子耗时汇总表 |
-| [remote-agent-config](#skill-5-remote-agent-config---远程-agent-配置同步) | 从 cc-switch 预设渲染 Claude Code / Codex 配置并推送到远程节点，直连模型 API、摆脱反向 SSH 隧道；亦可把 VS Code 扩展配置写进本机 WSL |
 | [remote-dev](#skill-9-remote-dev---远程开发容器) | 从电脑或远程节点通过 SSH 准备 Docker 容器、派发任务并检查进度与结果（太初 / NVIDIA / 通用兜底） |
 | [simple-test-scripts](simple-test-scripts/SKILL.md) | 直接复用指定入口编写简洁的模型服务端、性能和精度测试脚本，保留已确认的提测基准与环境准备规范 |
 | [tecovllm-workflow](tecovllm-workflow/SKILL.md) | 按 T100 或 H100 平台准备容器、启动 vLLM、跑性能或精度测试及抓 prof，支持 T100 dump size |
@@ -32,18 +29,17 @@ Claude Code / Codex 自定义 Skills 集合。主体面向 **海光 DCU (ROCm)**
 ```bash
 cp -r blas-compare ~/.claude/skills/
 cp -r blaslt-compare ~/.claude/skills/
-cp -r cc-switch-claude-401 ~/.claude/skills/
 cp -r who-use-gpu ~/.claude/skills/
-cp -r install-vscode-server ~/.claude/skills/
 cp -r llm-prof ~/.claude/skills/
-cp -r remote-agent-config ~/.claude/skills/
 cp -r remote-dev ~/.claude/skills/
 
 # Codex 用户级 skill
-cp -r codex-remote-setup ~/.codex/skills/
 cp -r simple-test-scripts ~/.codex/skills/
 cp -r tecovllm-workflow ~/.codex/skills/
 cp -r vllm-phase-profiler ~/.codex/skills/
+
+# 低频运维插件包（Antigravity 默认关闭，按需启用）
+ln -sfn "$PWD/plugins/env-ops-kit" ~/.gemini/config/plugins/env-ops-kit
 ```
 
 安装后在对应 Agent 对话中触发关键词，或使用显式 skill 名称调用。

@@ -1,0 +1,8 @@
+{
+  "name": "env-ops-kit",
+  "displayName": "Environment & Remote Ops Kit",
+  "version": "1.0.0",
+  "disabled": true,
+  "description": "Low-frequency remote environment setup and troubleshooting skills (disabled by default to keep daily agent context lean; enable on demand).",
+  "repository": "https://github.com/change93n98/work-skills"
+}
