@@ -36,7 +36,7 @@ Read only the single matching file under `playbooks/`:
 | Pre-merge / pre-review diff & CI readiness gate | [pre-submit.md](playbooks/pre-submit.md) | [interrogate](../interrogate/SKILL.md) |
 | Multi-workstream, parallel, or cross-session task | [long-run.md](playbooks/long-run.md) | [handoff](../handoff/SKILL.md) |
 
-All sibling sub-skills (`verify-numbers`, `interrogate`, `handoff`) also work standalone when invoked directly.
+All sibling sub-skills (`verify-numbers`, `interrogate`, `handoff`, `retro`) also work standalone when invoked directly.
 
 ## Core Principles (Apply When Triggered)
 
@@ -63,3 +63,4 @@ Before claiming done:
 1. Reconcile original goal, actual diff, and fresh post-edit verification.
 2. State explicitly: outcome, key changes, exact checks run with results, and any unverified dimensions or limitations.
 3. End implementation work with an honest status: `COMPLETE` (every mandatory acceptance criterion verified), `PARTIAL`, or `BLOCKED`.
+4. For `Standard`/`Extended` tasks where concrete friction occurred (repeated retries, user corrections, or stale skill/playbook guidance), add one short line at the end offering `/retro`; skip for clean runs or `Quick` tasks.

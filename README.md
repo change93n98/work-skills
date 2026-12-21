@@ -6,7 +6,7 @@
 
 | 目录 / 插件 | 默认状态 | 定位 | 包含内容 |
 |---|---|---|---|
-| [plugins/core-stack](plugins/core-stack/README.md) | **Enabled** | 大脑层 · 普适工程底座（跨项目/语言通用） | `rules/AGENTS.md`（5 条常驻底线）、`/change-mode`（总入口 + 6 剧本 + `worker.md`）、`/verify-numbers`、`/interrogate`、`/handoff` |
+| [plugins/core-stack](plugins/core-stack/README.md) | **Enabled** | 大脑层 · 普适工程底座（跨项目/语言通用） | `rules/AGENTS.md`（5 条常驻底线）、`/change-mode`（总入口 + 6 剧本 + `worker.md`）、`/verify-numbers`、`/interrogate`、`/handoff`、`/retro` |
 | [plugins/gpu-infer-kit](plugins/gpu-infer-kit/README.md) | **Enabled** | 手脚层 · 高频 GPU/推理主力工具 | `tecovllm-workflow`、`llm-prof`、`vllm-phase-profiler`、`simple-test-scripts`、`remote-dev`、`who-use-gpu` |
 | [plugins/env-ops-kit](plugins/env-ops-kit/README.md) | **Disabled** | 运维层 · 低频远程环境配置与排障 | `codex-remote-setup`、`remote-agent-config`、`cc-switch-claude-401`、`install-vscode-server` |
 | [plugins/dcu-blas-kit](plugins/dcu-blas-kit/README.md) | **Disabled** | 专项层 · 海光 DCU BLAS GEMM 对比 | `blas-compare`、`blaslt-compare` |
@@ -42,7 +42,7 @@ agy plugin disable dcu-blas-kit
 
 - **小问题 / 查卡 / 闲聊**：直接提问，无需斜杠；`core-stack/rules/AGENTS.md` 5 条底线全程自动保护。
 - **正经工程任务**（修 Bug / 改代码 / 跑对比实验 / 深度源码调研）：开头加 **`/change-mode`**，自动匹配剧本并按需驱动手脚层工具。
-- **单点把关**：直接调用 **`/verify-numbers`**（核对实验数据）、**`/interrogate`**（交付前对抗审 diff）或 **`/handoff`**（长会话/中断断点交接）。
+- **单点把关与复盘**：直接调用 **`/verify-numbers`**（核对实验数据）、**`/interrogate`**（交付前对抗审 diff）、**`/handoff`**（长会话/中断断点交接）或 **`/retro`**（任务后复盘并提出 skill/环境最小优化提案，确认后再落盘）。
 
 ## License
 
