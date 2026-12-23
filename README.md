@@ -8,6 +8,7 @@
 |---|---|---|---|
 | [plugins/core-stack](plugins/core-stack/README.md) | **Enabled** | 大脑层 · 普适工程底座（跨项目/语言通用） | `rules/AGENTS.md`（5 条常驻底线）、`/change-mode`（总入口 + 6 剧本 + `worker.md`）、`/verify-numbers`、`/interrogate`、`/handoff`、`/retro` |
 | [plugins/gpu-infer-kit](plugins/gpu-infer-kit/README.md) | **Enabled** | 手脚层 · 高频 GPU/推理主力工具 | `tecovllm-workflow`、`llm-prof`、`vllm-phase-profiler`、`simple-test-scripts`、`remote-dev`、`who-use-gpu` |
+| [plugins/sec-audit-kit](plugins/sec-audit-kit/README.md) | **Enabled** | 安全层 · 白盒 SAST 审计与漏洞申报打包 | `cleancode-audit`、`vuln-report-pack` |
 | [plugins/env-ops-kit](plugins/env-ops-kit/README.md) | **Disabled** | 运维层 · 低频远程环境配置与排障 | `codex-remote-setup`、`remote-agent-config`、`cc-switch-claude-401`、`install-vscode-server` |
 | [plugins/dcu-blas-kit](plugins/dcu-blas-kit/README.md) | **Disabled** | 专项层 · 海光 DCU BLAS GEMM 对比 | `blas-compare`、`blaslt-compare` |
 | [archive/](archive/README.md) | 不加载 | 历史归档（已被新版替代） | `prof-analy`、`ssh-docker`、`reliable-task-execution` |

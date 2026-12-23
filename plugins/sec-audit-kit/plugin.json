@@ -1,0 +1,12 @@
+{
+  "name": "sec-audit-kit",
+  "displayName": "Security Audit & Vulnerability Packaging Kit",
+  "version": "1.0.0",
+  "description": "Defensive white-box SAST auditing (CleanCode CLI online/offline scanning, SARIF triage, Git tag bisection, CVE deduplication) and standardized vulnerability report packaging (CNNVD / GitHub Security Advisory).",
+  "repository": "https://github.com/change93n98/work-skills",
+  "suggestedPrompts": [
+    "Prepare a CPU-only CleanCode online scan for a target open-source repo and triage high-risk findings",
+    "Run white-box call-chain review, Git tag version bisection, and CVE/GHSA/CNNVD deduplication on candidate alerts",
+    "Build a native-heading Word vulnerability report, check CNNVD character limits and sanitization, and package the submission zip"
+  ]
+}
