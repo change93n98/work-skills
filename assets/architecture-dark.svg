@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 392" width="920" height="392" role="img" aria-label="Work Skills Layered Plugin Architecture">
+  <defs>
+    <marker id="arr-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#58A6FF" />
+    </marker>
+    <marker id="arr-m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#8B949E" />
+    </marker>
+  </defs>
+
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  </style>
+
+  <!-- Outer Canvas -->
+  <rect x="2" y="2" width="916" height="388" rx="16" fill="#0D1117" stroke="#30363D" stroke-width="1.5" />
+
+  <!-- Header -->
+  <text x="26" y="34" font-size="15" font-weight="700" fill="#F0F6FC">Work Skills · 分层插件架构与多端软链同步</text>
+  <rect x="720" y="16" width="174" height="24" rx="12" fill="#21262D" />
+  <text x="807" y="32" text-anchor="middle" font-size="12" font-weight="600" fill="#C9D1D9">5 Plugins · 19 Skills</text>
+
+  <!-- Layer 1: Core Stack -->
+  <rect x="24" y="52" width="872" height="66" rx="12" fill="#161B22" stroke="#58A6FF" stroke-width="1.6" />
+  <rect x="38" y="64" width="76" height="22" rx="6" fill="#58A6FF" />
+  <text x="76" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="#0D1117">大脑层</text>
+  <text x="126" y="80" font-size="13.5" font-weight="700" fill="#F0F6FC">plugins/core-stack</text>
+  <text x="282" y="80" font-size="12" font-weight="600" fill="#3FB950">● Enabled</text>
+  <text x="38" y="105" font-size="12" fill="#8B949E">rules/AGENTS.md（5 条底线） ｜ /change-mode（6 套场景剧本） ｜ /verify-numbers ｜ /interrogate ｜ /handoff ｜ /retro</text>
+
+  <!-- Layer 2: Domain Plugins -->
+  <!-- GPU Infer Kit -->
+  <rect x="24" y="132" width="296" height="110" rx="12" fill="#161B22" stroke="#3FB950" stroke-width="1.5" />
+  <text x="40" y="156" font-size="13.5" font-weight="700" fill="#F0F6FC">gpu-infer-kit</text>
+  <text x="240" y="156" font-size="12" font-weight="600" fill="#3FB950">● Enabled</text>
+  <text x="40" y="179" font-size="12" fill="#8B949E">· tecovllm-workflow · llm-prof</text>
+  <text x="40" y="200" font-size="12" fill="#8B949E">· vllm-phase-profiler · remote-dev</text>
+  <text x="40" y="221" font-size="12" fill="#8B949E">· simple-test-scripts · who-use-gpu</text>
+
+  <!-- Sec Audit Kit -->
+  <rect x="334" y="132" width="302" height="110" rx="12" fill="#161B22" stroke="#58A6FF" stroke-width="1.6" />
+  <text x="350" y="156" font-size="13.5" font-weight="700" fill="#58A6FF">sec-audit-kit</text>
+  <text x="556" y="156" font-size="12" font-weight="600" fill="#3FB950">● Enabled</text>
+  <text x="350" y="179" font-size="12" fill="#8B949E">· cleancode-audit（在线/离线 SAST）</text>
+  <text x="350" y="200" font-size="12" fill="#8B949E">· vuln-report-pack（Word/录屏/CNNVD）</text>
+  <text x="350" y="221" font-size="12" fill="#8B949E">· 5 独立 Python CLI + batch_audit.py</text>
+
+  <!-- On-demand Disabled Kits -->
+  <rect x="650" y="132" width="246" height="110" rx="12" fill="#161B22" stroke="#484F58" stroke-width="1.5" stroke-dasharray="5 3" />
+  <text x="666" y="156" font-size="13.5" font-weight="700" fill="#F0F6FC">按需低频插件</text>
+  <text x="810" y="156" font-size="12" font-weight="600" fill="#8B949E">○ Disabled</text>
+  <text x="666" y="180" font-size="12" fill="#8B949E">· env-ops-kit（4 个远程运维技能）</text>
+  <text x="666" y="201" font-size="12" fill="#8B949E">· dcu-blas-kit（2 个 BLAS 对比技能）</text>
+  <text x="666" y="222" font-size="12" fill="#8B949E">按需 agy plugin enable / --all 挂载</text>
+
+  <!-- Connectors to install.sh -->
+  <line x1="172" y1="242" x2="172" y2="268" stroke="#58A6FF" stroke-width="1.6" marker-end="url(#arr-p)" />
+  <line x1="485" y1="242" x2="485" y2="268" stroke="#58A6FF" stroke-width="1.6" marker-end="url(#arr-p)" />
+  <line x1="773" y1="242" x2="773" y2="268" stroke="#8B949E" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-m)" />
+
+  <!-- Sync Bus -->
+  <rect x="24" y="272" width="872" height="34" rx="8" fill="#21262D" />
+  <text x="460" y="294" text-anchor="middle" font-size="12.5" font-weight="600" fill="#E6EDF3">scripts/install.sh（软链挂载 · 单一真相源 · 仓库修改即多端实时生效）</text>
+
+  <!-- Connectors to targets -->
+  <line x1="132" y1="306" x2="132" y2="322" stroke="#58A6FF" stroke-width="1.5" marker-end="url(#arr-p)" />
+  <line x1="354" y1="306" x2="354" y2="322" stroke="#58A6FF" stroke-width="1.5" marker-end="url(#arr-p)" />
+  <line x1="576" y1="306" x2="576" y2="322" stroke="#58A6FF" stroke-width="1.5" marker-end="url(#arr-p)" />
+  <line x1="792" y1="306" x2="792" y2="322" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arr-m)" />
+
+  <!-- Bottom Layer: Multi-Agent Targets -->
+  <rect x="24" y="326" width="214" height="48" rx="9" fill="#161B22" stroke="#30363D" />
+  <text x="131" y="346" text-anchor="middle" font-size="12.5" font-weight="700" fill="#F0F6FC">Antigravity (--target agy)</text>
+  <text x="131" y="364" text-anchor="middle" font-size="12" fill="#8B949E">~/.gemini/config/plugins/</text>
+
+  <rect x="250" y="326" width="208" height="48" rx="9" fill="#161B22" stroke="#30363D" />
+  <text x="354" y="346" text-anchor="middle" font-size="12.5" font-weight="700" fill="#F0F6FC">Codex (--target codex)</text>
+  <text x="354" y="364" text-anchor="middle" font-size="12" fill="#8B949E">~/.codex/skills/</text>
+
+  <rect x="470" y="326" width="212" height="48" rx="9" fill="#161B22" stroke="#30363D" />
+  <text x="576" y="346" text-anchor="middle" font-size="12.5" font-weight="700" fill="#F0F6FC">Claude Code (--target claude)</text>
+  <text x="576" y="364" text-anchor="middle" font-size="12" fill="#8B949E">~/.claude/skills/</text>
+
+  <rect x="694" y="326" width="202" height="48" rx="9" fill="#161B22" stroke="#30363D" />
+  <text x="795" y="346" text-anchor="middle" font-size="12.5" font-weight="700" fill="#F0F6FC">其他 Agent / 独立 CLI</text>
+  <text x="795" y="364" text-anchor="middle" font-size="12" fill="#8B949E">标准 SKILL.md + Python</text>
+</svg>

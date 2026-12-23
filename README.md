@@ -1,49 +1,178 @@
 # Work Skills
 
-分层管理的个人 Agent 插件与技能仓库：将**普适工程底座**与**高频领域工具**、**低频运维包**、**历史归档**彻底解耦，避免上下文膨胀与多端漂移。
+分层管理的个人 Agent 插件与技能仓库：将**普适工程底座**、**高频 GPU/推理工具**、**安全审计与申报工具**、**低频运维/专项包**与**历史归档**彻底解耦，通过软链实现 Antigravity / Codex / Claude Code 多端统一同步，避免上下文膨胀与拷贝漂移。
 
-## 仓库结构
+## 整体架构
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/architecture-light.svg">
+  <img alt="Work Skills 分层插件架构与多端软链同步" src="assets/architecture-light.svg" width="100%">
+</picture>
+
+---
+
+## 插件总览
 
 | 目录 / 插件 | 默认状态 | 定位 | 包含内容 |
 |---|---|---|---|
 | [plugins/core-stack](plugins/core-stack/README.md) | **Enabled** | 大脑层 · 普适工程底座（跨项目/语言通用） | `rules/AGENTS.md`（5 条常驻底线）、`/change-mode`（总入口 + 6 剧本 + `worker.md`）、`/verify-numbers`、`/interrogate`、`/handoff`、`/retro` |
 | [plugins/gpu-infer-kit](plugins/gpu-infer-kit/README.md) | **Enabled** | 手脚层 · 高频 GPU/推理主力工具 | `tecovllm-workflow`、`llm-prof`、`vllm-phase-profiler`、`simple-test-scripts`、`remote-dev`、`who-use-gpu` |
-| [plugins/sec-audit-kit](plugins/sec-audit-kit/README.md) | **Enabled** | 安全层 · 白盒 SAST 审计与漏洞申报打包 | `cleancode-audit`、`vuln-report-pack` |
+| [plugins/sec-audit-kit](plugins/sec-audit-kit/README.md) | **Enabled** | 安全层 · 白盒 SAST 审计与漏洞申报打包 | `cleancode-audit`（在线/离线扫描、SARIF 聚类、白盒深审与批量 workflow）、`vuln-report-pack`（原生标题 Word、录屏压制、CNNVD/CVE 预检打包） |
 | [plugins/env-ops-kit](plugins/env-ops-kit/README.md) | **Disabled** | 运维层 · 低频远程环境配置与排障 | `codex-remote-setup`、`remote-agent-config`、`cc-switch-claude-401`、`install-vscode-server` |
 | [plugins/dcu-blas-kit](plugins/dcu-blas-kit/README.md) | **Disabled** | 专项层 · 海光 DCU BLAS GEMM 对比 | `blas-compare`、`blaslt-compare` |
 | [archive/](archive/README.md) | 不加载 | 历史归档（已被新版替代） | `prof-analy`、`ssh-docker`、`reliable-task-execution` |
 
-## 一键安装 / 同步
+---
 
-使用 [scripts/install.sh](scripts/install.sh) 通过软链挂载，修改仓库即实时生效，彻底告别多端拷贝漂移：
+## 项目结构
+
+<details>
+<summary>点击展开完整目录树（5 Plugins · 19 Skills）</summary>
+
+```text
+work-skills/
+├── README.md                              # 仓库总览、架构图与多端使用说明
+├── assets/
+│   ├── architecture-light.svg             # 仓库整体架构图（浅色主题）
+│   └── architecture-dark.svg              # 仓库整体架构图（深色主题）
+├── scripts/
+│   └── install.sh                         # 一键软链安装脚本（支持 agy / claude / codex）
+├── plugins/
+│   ├── core-stack/                        # [Enabled] 普适工程规范与工作流底座
+│   │   ├── plugin.json
+│   │   ├── README.md
+│   │   ├── rules/AGENTS.md                # 5 条常驻工程守则
+│   │   └── skills/
+│   │       ├── change-mode/               # 单入口任务路由（含 6 套场景剧本）
+│   │       ├── verify-numbers/            # 实验/基准数据变量控制与核验
+│   │       ├── interrogate/               # 提交前对抗审查
+│   │       ├── handoff/                   # 长会话断点交接快照
+│   │       └── retro/                     # 任务后复盘与 skill 优化提案
+│   ├── gpu-infer-kit/                     # [Enabled] GPU / 加速卡推理与性能分析
+│   │   ├── plugin.json
+│   │   ├── README.md
+│   │   └── skills/
+│   │       ├── tecovllm-workflow/         # T100/H100 容器、vLLM 服务、精度/性能/抓 prof
+│   │       ├── llm-prof/                  # Perfetto/Trace 算子分类与跨硬件对比 XLSX
+│   │       ├── vllm-phase-profiler/       # PHASE_GRAPH 阶段与 Graph 模式标注
+│   │       ├── simple-test-scripts/       # 极简原生服务/性能脚本构建
+│   │       ├── remote-dev/                # SSH 远程容器管理、任务派发与进度追踪
+│   │       └── who-use-gpu/               # 物理加速卡反查占用容器（T100 / NVIDIA）
+│   ├── sec-audit-kit/                     # [Enabled] 开源安全审计与漏洞申报打包
+│   │   ├── plugin.json
+│   │   ├── README.md
+│   │   ├── assets/                        # pipeline-light.svg / pipeline-dark.svg
+│   │   └── skills/
+│   │       ├── cleancode-audit/           # 纯 CPU CleanCode 扫描 + 白盒深审 + 查重
+│   │       │   ├── SKILL.md
+│   │       │   ├── references/            # AI 框架审计清单 & cc-scanner 排错手册
+│   │       │   ├── scripts/               # stage_repo.py / parse_sarif.py
+│   │       │   └── workflows/             # batch_audit.py（多仓并行初筛模板）
+│   │       └── vuln-report-pack/          # 规范化 Word 报告 + 录屏压制 + 申报预检打包
+│   │           ├── SKILL.md
+│   │           ├── references/            # CNNVD 3 步填报红线 & GitHub Advisory 模板
+│   │           └── scripts/               # build_report_docx.py / compress_video.py / preflight_pack.py
+│   ├── env-ops-kit/                       # [Disabled] 低频远程环境运维包
+│   │   ├── plugin.json
+│   │   └── skills/                        # codex-remote-setup / remote-agent-config / cc-switch-claude-401 / install-vscode-server
+│   └── dcu-blas-kit/                      # [Disabled] 海光 DCU BLAS 单测对比包
+│       ├── plugin.json
+│       └── skills/                        # blas-compare / blaslt-compare
+└── archive/                               # 历史归档（不参与安装加载）
+```
+
+</details>
+
+---
+
+## 快速安装与多端同步
+
+使用 [scripts/install.sh](scripts/install.sh) 通过软链挂载；仓库内编辑保存后各端即时生效，无需重复拷贝：
 
 ```bash
-# Antigravity（推荐：挂载全部 4 个插件，并自动关闭默认 disabled 的两个插件包）
+git clone https://github.com/change93n98/work-skills.git ~/work/work-skills
+cd ~/work/work-skills
+
+# 1. Antigravity（挂载全部 5 个插件到 ~/.gemini/config/plugins/，自动关闭声明 disabled:true 的 2 个包）
 bash scripts/install.sh --target agy
 
-# Claude Code / Codex（仅挂载默认启用的 core-stack + gpu-infer-kit；加 --all 含低频包）
-bash scripts/install.sh --target claude
+# 2. Codex（软链 3 个默认启用插件下的 13 个高频 Skill 到 ~/.codex/skills/）
 bash scripts/install.sh --target codex
 
-# 预览动作但不修改文件系统
+# 3. Claude Code（软链默认启用 Skill 到 ~/.claude/skills/；追加 --all 同时挂载低频包）
+bash scripts/install.sh --target claude
+bash scripts/install.sh --target claude --all
+
+# 仅预览挂载动作，不改动文件系统
 bash scripts/install.sh --target agy --dry-run
 ```
 
-## 按需开关低频插件（Antigravity）
+> **其他兼容 Agent（Cursor / OpenCode / Gemini CLI 等）**：直接将 `plugins/<kit>/skills/<skill-name>` 软链到对应工具的 skills 目录即可；各 Skill 附带的 `scripts/*.py` 均为标准 Python CLI，也可在终端脱离 Agent 单独运行。
+
+---
+
+## 按需开关插件（Antigravity）
 
 ```bash
-agy plugin enable env-ops-kit     # 配新机器 / 修远程代理或 401 时开启
-agy plugin disable env-ops-kit    # 用完关闭，日常零上下文占用
+# 低频包：用时开启、用完关闭，平时零上下文占用
+agy plugin enable env-ops-kit
+agy plugin disable env-ops-kit
 
-agy plugin enable dcu-blas-kit    # 跑海光 DCU rocBLAS / hipBLASLt 单测时开启
+agy plugin enable dcu-blas-kit
 agy plugin disable dcu-blas-kit
+
+# 安全审计包：默认开启，如阶段性不做审计也可随时关闭
+agy plugin disable sec-audit-kit
+agy plugin enable sec-audit-kit
 ```
 
-## 日常使用约定
+---
 
-- **小问题 / 查卡 / 闲聊**：直接提问，无需斜杠；`core-stack/rules/AGENTS.md` 5 条底线全程自动保护。
-- **正经工程任务**（修 Bug / 改代码 / 跑对比实验 / 深度源码调研）：开头加 **`/change-mode`**，自动匹配剧本并按需驱动手脚层工具。
-- **单点把关与复盘**：直接调用 **`/verify-numbers`**（核对实验数据）、**`/interrogate`**（交付前对抗审 diff）、**`/handoff`**（长会话/中断断点交接）或 **`/retro`**（任务后复盘并提出 skill/环境最小优化提案，确认后再落盘）。
+## 常用场景使用指南
+
+### 1. 日常工程与代码审查（`core-stack`）
+
+- **日常问答 / 查卡 / 简单改动**：直接提问，`core-stack/rules/AGENTS.md` 的 5 条底线全程生效。
+- **复杂工程任务**（修 Bug / 新功能 / 性能实验 / 深度源码调研）：输入 **`/change-mode <任务>`**，自动匹配剧本并按需驱动手脚层工具。
+- **单点工具**：
+  - **`/verify-numbers`**：核对吞吐/精度对比实验的控制变量与异常项；
+  - **`/interrogate`**：提交/合入前做基于代码与执行证据的对抗审查；
+  - **`/handoff`**：长会话暂停或交接前生成紧凑续跑快照；
+  - **`/retro`**：任务完成后复盘摩擦点，产出可落地的 skill/脚本改进提案。
+
+### 2. GPU / 加速卡推理与性能分析（`gpu-infer-kit`）
+
+- **查卡归属**：直接说“查下 `<节点>` 物理卡 N 被哪个容器占用”（触发 `who-use-gpu`）。
+- **远程容器与任务**：直接说“在 `<节点>` 准备开发容器 / 看下任务进度”（触发 `remote-dev`）。
+- **T100 / H100 vLLM 全流程**：建容器、拉服务、跑提测精度/性能基准及常规抓 prof（触发 `tecovllm-workflow`）。
+- **Profiling 算子分析**：
+  - 已有 Perfetto XLSX / trace 分类或跨硬件对比 → `llm-prof`；
+  - 需要给 vLLM/SDAA trace 注入 `PHASE_GRAPH` 阶段与 Graph 模式标注 → `vllm-phase-profiler`。
+
+### 3. 开源白盒安全审计与漏洞申报打包（`sec-audit-kit`）
+
+- **运行前参数配置**（本仓库为公开仓库，严禁硬编码内网地址与凭据）：
+  ```bash
+  export CLEANCODE_SERVER_URL="http://<cleancode-host>:<port>"
+  export CLEANCODE_PROJECT="<project-name>"
+  export CLEANCODE_TOKEN_FILE="/path/to/chmod-600-token-file"
+  ```
+- **扫描、白盒深审与查重（`cleancode-audit`）**：
+  - 对话直接触发：“用纯 CPU 容器对 `<repo>` 执行 CleanCode 在线扫描并筛出高危未公开候选”；
+  - 独立脚本：`stage_repo.py`（源码裁剪排除 `tests/docs` + 生成脱敏 YAML）、`parse_sarif.py`（SARIF/JSON 聚类去重）；
+  - 多仓库并行初筛（Antigravity）：通过 `run_workflow` 调用 `plugins/sec-audit-kit/skills/cleancode-audit/workflows/batch_audit.py`。
+- **规范化 Word 报告与 CNNVD / CVE 申报打包（`vuln-report-pack`）**：
+  - 对话直接触发：“把这份漏洞分析转成带导航标题的 Word 报告、压制录屏并做 CNNVD 字数与脱敏预检打包”；
+  - 独立脚本依赖：`pip install pyyaml python-docx`（压制录屏需 `ffmpeg`），依次调用 `build_report_docx.py` → `compress_video.py` → `preflight_pack.py`。
+
+---
+
+## 维护约定
+
+1. **按域归档，避免巨型单插件**：高频日常工具与低频专项工具分离，低频插件在 `plugin.json` 中声明 `"disabled": true`。
+2. **公有仓库脱敏红线**：禁止提交任何内网 IP、企业域名、个人邮箱/账号、平台 Token、密码及未公开漏洞细节；所有环境参数统一通过环境变量或 CLI 入参注入。
+3. **单一真相源**：所有技能仅在本仓库维护，各端一律通过 `scripts/install.sh` 软链挂载。
 
 ## License
 

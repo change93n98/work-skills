@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 278" width="920" height="278" role="img" aria-label="sec-audit-kit End-to-End Pipeline">
+  <defs>
+    <marker id="p-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#58A6FF" />
+    </marker>
+    <marker id="m-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#8B949E" />
+    </marker>
+  </defs>
+
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  </style>
+
+  <!-- Outer Canvas -->
+  <rect x="2" y="2" width="916" height="274" rx="14" fill="#0D1117" stroke="#30363D" stroke-width="1.5" />
+
+  <!-- Skill 1 Group -->
+  <rect x="16" y="16" width="528" height="190" rx="12" fill="#161B22" stroke="#58A6FF" stroke-width="1.2" stroke-dasharray="5 3" />
+  <text x="30" y="38" font-size="12.5" font-weight="700" fill="#58A6FF">Skill 1 · cleancode-audit（扫描、初筛、白盒深审与公开库查重）</text>
+
+  <!-- Skill 2 + Human Gate Group -->
+  <rect x="558" y="16" width="346" height="190" rx="12" fill="#161B22" stroke="#58A6FF" stroke-width="1.2" stroke-dasharray="5 3" />
+  <text x="572" y="38" font-size="12.5" font-weight="700" fill="#58A6FF">人工确认关口 + Skill 2 · vuln-report-pack</text>
+
+  <!-- Stage 1 -->
+  <rect x="28" y="72" width="120" height="82" rx="10" fill="#13233A" stroke="#58A6FF" stroke-width="1.5" />
+  <text x="88" y="96" text-anchor="middle" font-size="12.5" font-weight="700" fill="#F0F6FC">1. CPU容器分包</text>
+  <text x="88" y="117" text-anchor="middle" font-size="12" fill="#8B949E">0 GPU 占用</text>
+  <text x="88" y="137" text-anchor="middle" font-size="12" fill="#58A6FF">stage_repo.py</text>
+
+  <!-- Branch arrows -->
+  <path d="M 148 96 L 174 96 L 174 82 L 194 82" fill="none" stroke="#58A6FF" stroke-width="1.6" marker-end="url(#p-arr)" />
+  <path d="M 148 128 L 174 128 L 174 156 L 194 156" fill="none" stroke="#8B949E" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#m-arr)" />
+
+  <!-- Stage 2A Online -->
+  <rect x="198" y="54" width="154" height="58" rx="10" fill="#11281E" stroke="#3FB950" stroke-width="1.5" />
+  <text x="275" y="77" text-anchor="middle" font-size="12.5" font-weight="700" fill="#3FB950">2A. 在线一键（首选）</text>
+  <text x="275" y="97" text-anchor="middle" font-size="12" fill="#8B949E">--phase all 自动上传</text>
+
+  <!-- Stage 2B Offline -->
+  <rect x="198" y="126" width="154" height="58" rx="10" fill="#0D1117" stroke="#30363D" stroke-width="1.4" />
+  <text x="275" y="149" text-anchor="middle" font-size="12.5" font-weight="700" fill="#F0F6FC">2B. 离线回退（无内网）</text>
+  <text x="275" y="169" text-anchor="middle" font-size="12" fill="#8B949E">scan → 回内网 upload</text>
+
+  <!-- Merge arrows -->
+  <path d="M 352 82 L 372 82 L 372 113 L 392 113" fill="none" stroke="#58A6FF" stroke-width="1.6" marker-end="url(#p-arr)" />
+  <path d="M 352 156 L 372 156 L 372 113" fill="none" stroke="#8B949E" stroke-width="1.5" stroke-dasharray="4 3" />
+
+  <!-- Stage 3-4 -->
+  <rect x="396" y="68" width="134" height="90" rx="10" fill="#13233A" stroke="#58A6FF" stroke-width="1.5" />
+  <text x="463" y="92" text-anchor="middle" font-size="12.5" font-weight="700" fill="#F0F6FC">3-4. 初筛与深审</text>
+  <text x="463" y="113" text-anchor="middle" font-size="12" fill="#58A6FF">parse_sarif.py</text>
+  <text x="463" y="133" text-anchor="middle" font-size="12" fill="#8B949E">Tag二分 + CVE查重</text>
+  <text x="463" y="150" text-anchor="middle" font-size="11.5" fill="#8B949E">可选 batch_audit.py</text>
+
+  <!-- Arrow to Human Gate -->
+  <line x1="530" y1="113" x2="568" y2="113" stroke="#58A6FF" stroke-width="1.6" marker-end="url(#p-arr)" />
+
+  <!-- Stage 5 Human Gate -->
+  <rect x="572" y="68" width="132" height="90" rx="10" fill="#2B2111" stroke="#D29922" stroke-width="2" />
+  <text x="638" y="92" text-anchor="middle" font-size="12.5" font-weight="700" fill="#D29922">5. 隔离验证（人工）</text>
+  <text x="638" y="113" text-anchor="middle" font-size="12" fill="#8B949E">靶机确认与录屏</text>
+  <text x="638" y="133" text-anchor="middle" font-size="12" fill="#8B949E">留证与隐私打码</text>
+  <text x="638" y="150" text-anchor="middle" font-size="11.5" fill="#D29922">不自动执行利用脚本</text>
+
+  <!-- Arrow to Stage 6 -->
+  <line x1="704" y1="113" x2="728" y2="113" stroke="#58A6FF" stroke-width="1.6" marker-end="url(#p-arr)" />
+
+  <!-- Stage 6 Pack & Submit -->
+  <rect x="732" y="68" width="158" height="90" rx="10" fill="#13233A" stroke="#58A6FF" stroke-width="1.5" />
+  <text x="811" y="92" text-anchor="middle" font-size="12.5" font-weight="700" fill="#F0F6FC">6. 规范打包与双报</text>
+  <text x="811" y="113" text-anchor="middle" font-size="12" fill="#58A6FF">Word + 压制 + 预检</text>
+  <text x="811" y="133" text-anchor="middle" font-size="12" fill="#8B949E">200/255/500/2000红线</text>
+  <text x="811" y="150" text-anchor="middle" font-size="11.5" fill="#8B949E">CNNVD + GitHub CVE</text>
+
+  <!-- Bottom Bar -->
+  <rect x="16" y="220" width="888" height="42" rx="9" fill="#21262D" />
+  <text x="34" y="246" font-size="12" fill="#E6EDF3">
+    <tspan font-weight="700" fill="#3FB950">安全红线与沉淀：</tspan>
+    <tspan>Token 仅运行时经 chmod 600 临时文件注入并即毁 ｜ Public 仓库零硬编码 ｜ 经确认后回写飞书台账</tspan>
+  </text>
+</svg>
