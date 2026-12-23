@@ -1,6 +1,6 @@
 ---
 name: vllm-phase-profiler
-description: "在 vLLM/SDAA 的独立诊断副本中添加 PHASE_GRAPH profiler scope，显示每轮 prefill/decode/mixed、token 数及实际 PIECEWISE/FULL/NONE 模式，并核验 trace。适用于用户要看短 prefill 是否误用 decode graph、原生 trace 缺少 mode 标注或希望复用阶段标注；普通吞吐测试和仅做算子分类不需要此技能。"
+description: "在 vLLM/SDAA 的独立诊断副本中添加 PHASE_GRAPH profiler scope，显示每轮 prefill/decode/mixed、token 数及实际 PIECEWISE/FULL/NONE 模式，并核验 trace。适用于用户要看短 prefill 是否误用 decode graph、原生 trace 缺少 mode 标注或希望复用阶段标注；常规 vLLM 抓 prof 请用 tecovllm-workflow 第 7 步，已有 trace 仅做算子分类请用 llm-prof，普通吞吐测试不需要此技能。"
 ---
 
 # vLLM 阶段与 Graph 标注

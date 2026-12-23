@@ -19,7 +19,7 @@ cd "$run_dir" &&
   git -C teco-modeltest rev-parse HEAD
 ```
 
-用 `simple-test-scripts` 的 [精度环境准备](../../simple-test-scripts/references/precision-submission-baseline.md#精度测试前准备环境) 核对实际 checkout 的依赖，使用独立的 Python 3.12 评测环境。EvalScope 版本跟随仓库声明。HumanEval 会执行生成的代码，使用普通权限的独立评测容器，挂载评测所需的源码、数据和结果目录。
+用 [提测基准与环境准备](precision-submission-baseline.md#精度测试前准备环境) 核对实际 checkout 的依赖，使用独立的 Python 3.12 评测环境（EvalScope 版本跟随仓库声明）；若需要单脚本直跑客户端参考模板，见 [precision_submission_baseline.sh](../assets/precision_submission_baseline.sh)。HumanEval 会执行生成的代码，使用普通权限的独立评测容器，挂载评测所需的源码、数据和结果目录。
 
 案例中的 `qa_precision_eval.py` 对应当前仓库的 `lm_infer/unit/vllm_precision.py`。用本次 checkout 的 `--help` 核对参数和数据集配置。脚本用 `--priority p0`，保持仓库的样本和生成参数口径。提测时 LongBench v2 跑全量，ToolBench 单独跑，MVBench 按 `p0` 选择样本。已核对的版本中 MVBench 是 20 个子集各 50 条，目标合计 1000 条。每次按实际 checkout 确认配置，完成后按原生报告核对有效样本数。
 

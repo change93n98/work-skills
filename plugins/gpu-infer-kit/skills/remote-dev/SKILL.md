@@ -18,9 +18,11 @@ description: 从个人电脑或远程节点通过 SSH 在目标节点准备/复�
 
 分册（按需读，不要一开始全读）：
 
+- 节点卡型占用、挂载归属与共享存储检查：`references/probe-details.md`
 - 建容器模板、镜像匹配与容器内验证：`references/create-containers.md`
 - 执行/监控命令集、进度判定表、增量测速、结果读取实例：`references/exec-and-monitor.md`
 - 从一个远程节点给另一个节点派发任务、排查 SSH 路由与执行位置：`references/node-dispatch.md`
+- VS Code Remote-SSH / Dev Containers 接入说明：`references/vscode-remote.md`
 
 ## 0. 执行原则：说到就干
 
@@ -80,45 +82,8 @@ ssh -o BatchMode=yes -o ConnectTimeout=15 <别名> '
 - `hostname` 确认执行节点；`whoami` / `$HOME` 用于后面拼路径和判断归属，**不要预设用户名**。
 - `docker ps` 报 `permission denied` → 改 `sudo -n docker ...`，后续都带 `sudo -n`。
 - 节点没装 docker → 属宿主机管理操作，报告并停止，不要代装。
-
-再按探测到的卡型查占用与驱动（挑一个分支，别两个都跑）：
-
-```bash
-# 太初系（teco-smi 存在时）
-ssh <别名> '/opt/tecoai/bin/teco-smi 2>&1 | head -80'
-ssh <别名> '/opt/tecoai/bin/teco-smi --query-device driver_version --format csv -i 0 2>&1; dpkg -l 2>/dev/null | grep -i tecodriver || rpm -qa 2>/dev/null | grep -i tecodriver'
-
-# NVIDIA（nvidia-smi 存在时）
-ssh <别名> 'nvidia-smi --query-gpu=index,name,memory.used,memory.total,driver_version --format=csv,noheader; docker info 2>/dev/null | grep -i nvidia; command -v nvidia-ctk'
-```
-
-卡号口径：监控工具 Index 从 **0** 开始（teco-smi 的 Index 1 = 第二张物理卡），
-回答时同时给 Bus-Id 和 Index 避免歧义。
-
-**挂载与归属**（用到时再查，不需要每次都查）：
-
-```bash
-# 容器内路径 ↔ 宿主路径——汇报路径时必须两边都给
-docker inspect -f '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' <容器名>
-
-# "哪些容器是我的"——docker 不记录创建者，靠两处对齐推断：
-#   a) 容器名带用户名前缀   b) 挂载路径落在该用户目录下（$HOME 或集群的用户目录）
-for c in $(docker ps -a --format '{{.Names}}'); do
-  printf '%-28s %s\n' "$c" "$(docker inspect -f '{{range .Mounts}}{{.Source}} {{end}}' $c \
-    | tr ' ' '\n' | grep -oE "/(home|data|mnt|sdata|nfsdata)/[a-z0-9_.-]+" | sort -u | tr '\n' ',')"
-done
-```
-
-归属结论要标注是**推断**（命名前缀 + 挂载点两处对上才可信），不要当成 docker 记录的创建者。
-
-**存储是否跨节点共享**（决定"这个路径能不能在别的节点上直接看"）：
-
-```bash
-ssh <别名> 'df -h <路径>; findmnt -no SOURCE,FSTYPE <路径>; hostname'
-```
-
-同一路径在多台节点上落在同一个文件系统（gpfs/nfs/ceph 等）时，**同一路径在多节点可见**——
-那就不能用路径推断结果出自哪台节点，要用 `hostname` 确认。
+- 卡号口径：监控工具 Index 从 **0** 开始，回答时同时给 `Bus-Id` 和 `Index`。
+- 按探测到的卡型查占用与驱动、查容器挂载映射/推断归属（必须标注“推断”），或检查存储是否跨节点共享（共享盘不能按路径推断来源，需用 `hostname`），按需读取 [节点摸底细则](references/probe-details.md)。
 
 ## 3. 选容器或新建
 
@@ -245,15 +210,8 @@ EOF
 
 ## 8. VS Code / 远程开发接入
 
-- VS Code 的 Remote-SSH **直接读 `~/.ssh/config`**，所以 config 里每个 Host 都是可连接节点；
-  本 skill 不维护节点清单，也就不存在"某个节点没被支持"这回事。
-- **路线 A（推荐，零侵入）：Attach。** 本地 VS Code Remote-SSH 连上节点 → 装官方
-  Dev Containers 扩展 → F1 → "Dev Containers: Attach to Running Container..." → 选容器。
-  attach 与容器怎么启动的无关；容器重启后重新 attach 即可。
-- **路线 B：容器内 sshd。** 体验与普通 SSH 服务器一致，但要维护镜像内 sshd 和端口分配，
-  容器重建后 IP/端口会变。仅用户明确要求时再展开。
-- 远端 VS Code 扩展 / agent 需要直连模型 API 时，用 `remote-agent-config` skill 渲染配置，
-  **不要依赖反向 SSH 隧道**（隧道一断，远端 agent 就跟着死）。
+- VS Code Remote-SSH 直接读 `~/.ssh/config`，首选零侵入 **Dev Containers: Attach to Running Container** 路线，详细说明与备选 sshd 方案见 [VS Code 接入指南](references/vscode-remote.md)。
+- 远端扩展/Agent 需直连模型 API 时，按需启用 `env-ops-kit` 中的 `remote-agent-config` skill（勿依赖反向 SSH 隧道）。
 
 ## 9. 陷阱与边界
 

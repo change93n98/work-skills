@@ -1,6 +1,6 @@
 ---
 name: tecovllm-workflow
-description: 在远程 T100 或 H100 节点按平台准备容器、启动 vLLM 服务、跑性能或精度测试及抓 prof，并将已有性能数据整理成 Excel 对比表。支持构建或更新 T100 TecovLLM 容器、使用已有镜像创建 H100 容器，以及在 T100 采集 dump size。
+description: 在远程 T100 或 H100 节点按平台准备容器、启动 vLLM 服务、跑性能或精度测试（含提测基准精度脚本与 EvalScope 环境准备）及抓 prof，并将已有性能数据整理成 Excel 对比表。支持构建或更新 T100 TecovLLM 容器、使用已有镜像创建 H100 容器，以及在 T100 采集 dump size。
 ---
 
 # TecovLLM 工作流
@@ -43,7 +43,7 @@ description: 在远程 T100 或 H100 节点按平台准备容器、启动 vLLM �
 
 ## 5. 跑精度测试
 
-按 [精度客户端与数据集](references/run-precision.md) 执行。使用本次通过 HTTP 获取的 `teco-modeltest` 最新 `vllm` 分支。简单验证跑 HumanEval，多模态验证跑 MMMU-Pro，提测依次跑 LongBench v2、ToolBench、MVBench。按实际 checkout 确认原生入口和依赖。
+按 [精度客户端与数据集](references/run-precision.md) 执行。使用本次通过 HTTP 获取的 `teco-modeltest` 最新 `vllm` 分支。简单验证跑 HumanEval，多模态验证跑 MMMU-Pro，提测依次跑 LongBench v2、ToolBench、MVBench；提测基准脚本、参数约束与 EvalScope 独立 Conda 环境准备见 [提测基准与环境准备](references/precision-submission-baseline.md) 与 [precision_submission_baseline.sh](assets/precision_submission_baseline.sh)。按实际 checkout 确认原生入口和依赖。
 
 ## 6. Dump size
 
@@ -51,4 +51,4 @@ description: 在远程 T100 或 H100 节点按平台准备容器、启动 vLLM �
 
 ## 7. 抓 prof
 
-按 [Prof 采集](references/capture-prof.md) 执行。为诊断服务按采集用途设置 `--profiler-config`。按本次输入和并发抓取一个批次，目标输出默认 20 token。先完成客户端预热，再依次执行 `start_profile`、目标请求和 `stop_profile`。需要分析 trace 时按任务使用 `llm-prof`。
+按 [Prof 采集](references/capture-prof.md) 执行。为诊断服务按采集用途设置 `--profiler-config`。按本次输入和并发抓取一个批次，目标输出默认 20 token。先完成客户端预热，再依次执行 `start_profile`、目标请求和 `stop_profile`。需要分析 trace 时按任务使用 `llm-prof`；需要 `PHASE_GRAPH` 阶段与 Graph 模式标注时使用 `vllm-phase-profiler`。

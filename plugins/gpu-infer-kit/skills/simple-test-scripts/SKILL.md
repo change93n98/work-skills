@@ -1,6 +1,6 @@
 ---
 name: simple-test-scripts
-description: 基于用户指定的仓库、原生命令或参考脚本，创建和简化模型服务端、测试客户端及性能脚本，提供提测基准精度测试脚本与 EvalScope 环境准备规范。用户强调简洁清晰、直接调用、少变量、不包装或不增加功能时使用；不替代需要另行开发的测试框架。
+description: 基于用户指定的仓库、原生命令或参考脚本，创建和简化模型服务端、测试客户端及性能脚本。用户强调简洁清晰、直接调用、少变量、不包装或不增加功能时使用；不替代需要另行开发的测试框架（teco-modeltest 提测精度基准与 EvalScope 环境规范统一归 tecovllm-workflow 第 5 步）。
 ---
 
 # 简洁模型服务与测试脚本
@@ -49,11 +49,7 @@ description: 基于用户指定的仓库、原生命令或参考脚本，创建�
 
 ## 提测基准精度测试脚本
 
-- 用户要求精度提测、沿用提测基准或对齐已确认的精度客户端时，先读 [提测基准与环境准备](references/precision-submission-baseline.md)，以 [提测基准精度测试脚本](assets/precision_submission_baseline.sh) 为参考，再按本次模型、地址和目录作必要调整。
-- 本基准直接运行原生 `vllm_precision.py`，同一个服务上依次执行 LongBench v2、ToolBench、MVBench；不额外传并发、输出上限、模型类型或样本上限，不为对齐日志名而修改测试库默认值或新增 CLI 参数。用户当前另有要求时，以当前要求为准。
-- 精度提测默认使用 `http://10.10.30.109/tecoap/teco-modeltest.git` 的 `vllm` 分支。实际测试前获取该分支最新 commit，核对该版本的入口和依赖，记录实际 commit；客户端指向本次检出的仓库。已有本地修改时保留原目录，另建干净 checkout，具体步骤见配套说明。
-- 实际精度评测前，按本次 teco-modeltest checkout 的依赖声明准备独立 Python 3.12 Conda 环境，不再固定 EvalScope 1.8.1。环境名包含框架版本，例如仓库要求 `evalscope==1.11.1` 时使用 `evalscope_py312_1_11_1`；pip 安装优先使用清华源 `https://pypi.tuna.tsinghua.edu.cn/simple`；安装范围与版本核对见配套说明。评测环境与模型推理环境分开。
-- 三条评测命令在脚本内依次等待；后台运行时用 `nohup` 启动整份脚本，不给单项命令加 `&`。只要求写脚本或更新 skill 时，不实际 clone、更新工作仓库、安装环境、启动模型或评测。
+- 涉及 `teco-modeltest` 精度提测基准（LongBench v2 / ToolBench / MVBench）、EvalScope 独立 Python 3.12 Conda 环境准备或参考客户端模板时，统一以 `tecovllm-workflow` 第 5 步（含其 `references/precision-submission-baseline.md` 与 `assets/precision_submission_baseline.sh`）为单一事实源，再按本 skill 的极简风格仅做本次任务所需的模型、地址、上下文长度与目录调整。
 
 ## 不改变实验含义
 
