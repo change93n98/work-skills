@@ -1,12 +1,14 @@
 ---
 name: llm-prof
 description: >
-  大模型推理 profiling 与 kernel 分类。聚焦已有 Perfetto 导出 XLSX 分类、trace 路径加起止时间或 step 编号直接生成分类表（支持调用关联定位首设备事件），以及两份已分类窗口的跨硬件性能对比 XLSX，支持 NVIDIA、DCU、太初 T100 及 graph-off 来源映射与 graph-on 耗时分析；也保留非 TecovLLM（如 DCU/SGLang）或旧版自动阶段分析的抓取入口。T100/H100 的 vLLM 常规抓 prof 优先走 tecovllm-workflow 第 7 步；需要 PHASE_GRAPH 阶段/mode 标注走 vllm-phase-profiler。触发词：prof分析、profiling、算子耗时、trace分析、片选区域分类。
+  大模型推理 profiling 与 kernel 分类。支持 prof 报告异常扫描（RSI 复核）。聚焦已有 Perfetto 导出 XLSX 分类、trace 路径加起止时间或 step 编号直接生成分类表（支持调用关联定位首设备事件），以及两份已分类窗口的跨硬件性能对比 XLSX，支持 NVIDIA、DCU、太初 T100 及 graph-off 来源映射与 graph-on 耗时分析；也保留非 TecovLLM（如 DCU/SGLang）或旧版自动阶段分析的抓取入口。T100/H100 的 vLLM 常规抓 prof 优先走 tecovllm-workflow 第 7 步；需要 PHASE_GRAPH 阶段/mode 标注走 vllm-phase-profiler。触发词：prof分析、profiling、算子耗时、trace分析、片选区域分类。
 ---
 
 # LLM Prof
 
 ## 先选入口
+
+用户要求扫描历史 prof、排查分类疑点或试行 RSI 时，按[分类异常扫描](references/scan-report.md)操作。已有分类 JSON 直接交给 `scripts/scan_report.py`，新做 step/window/xlsx 分析加 `--scan` 自动检查。复核项须注明规则版本、窗口和证据，不能当成已证实错分。普通分析仍按原流程运行。
 
 按用户已提供的输入直接进入对应模式，不需要每次展示菜单或让用户重新选。输入不明确时只询问缺少的模式或关键参数。
 

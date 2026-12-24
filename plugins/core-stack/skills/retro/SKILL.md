@@ -14,6 +14,10 @@ Audit a completed task to improve the **agent's environment and skills**—not t
 
 ## 1. Gather Evidence (Current Session or Target Log)
 
+For a tracked skill, the [RSI task queue](../rsi/SKILL.md) can supply prior failures, retries and corrections. Check the source evidence before proposing a change. After an accepted change is actually deployed, record the verified adoption or later rollback separately from the proposal.
+
+When the user requests a retrospective on an RSI review, use the supplied case IDs and verified sources. Keep unresolved cases explicit. Use the [RSI contract](../rsi/references/contract.md) for structured proposals, including a regression check. Reviewing a batch does not authorize applying its proposals.
+
 Review the current session (or a user-specified `transcript.jsonl` / log path) for concrete friction:
 - Repeated retries, dead ends, or wasted tool/context loops
 - Explicit user corrections or preference clarifications that recur

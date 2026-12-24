@@ -36,7 +36,9 @@ Read only the single matching file under `playbooks/`:
 | Pre-merge / pre-review diff & CI readiness gate | [pre-submit.md](playbooks/pre-submit.md) | [interrogate](../interrogate/SKILL.md) |
 | Multi-workstream, parallel, or cross-session task | [long-run.md](playbooks/long-run.md) | [handoff](../handoff/SKILL.md) |
 
-All sibling sub-skills (`verify-numbers`, `interrogate`, `handoff`, `retro`) also work standalone when invoked directly.
+All sibling sub-skills (`verify-numbers`, `interrogate`, `handoff`, `retro`, `rsi`) also work standalone when invoked directly.
+
+When the user requests iterative improvement or task tracking, follow the [RSI workflow](../rsi/SKILL.md) for the skill being exercised. Capture the initial task before measurement, then record verified outcomes, retries and costs when known. Re-run the same acceptance check after changes. Keep unverified outcomes pending and stop once the agreed acceptance checks pass.
 
 ## Core Principles (Apply When Triggered)
 

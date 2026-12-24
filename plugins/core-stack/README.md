@@ -11,8 +11,11 @@ Universal, domain-agnostic engineering workflow plugin—inspired by the single-
   - **`/interrogate`** — Deterministic local checks + independent subagent adversarial review of a diff (evidence-only findings).
   - **`/handoff`** — Compact <50-line state snapshot to cleanly resume long or interrupted work in a fresh session.
   - **`/retro`** — Post-task, propose-only retrospective that turns concrete session friction into minimal, hierarchy-vetted improvements to scripts, checks, skills, or rules.
+  - **[`/rsi`](skills/rsi/SKILL.md)** — Review findings using a [shared contract](skills/rsi/references/contract.md), test changes in [isolated trials](skills/rsi/references/trials.md), manage [local releases](skills/rsi/references/releases.md), [learn from feedback](skills/rsi/references/policies.md), and [balance impact, resolution probability and cost](skills/rsi/references/utility.md). Each skill supplies its own evidence, units, and acceptance checks.
 
 ## Usage
+
+Use the [RSI repository workflow](skills/rsi/references/workflow.md) to register work, review repeated friction, validate candidate changes, and track confirmed outcomes. From the repository root, `python scripts/rsi.py doctor` inspects all plugin packages without executing their workflows.
 
 - **90% of work:** start with `/change-mode <goal>` and let it pick the playbook, track progress, and pull in sub-skills as needed.
 - **10% targeted checks:** invoke `/verify-numbers`, `/interrogate`, `/handoff`, or `/retro` directly.

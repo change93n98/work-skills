@@ -18,7 +18,7 @@
   <!-- Header -->
   <text x="26" y="34" font-size="15" font-weight="700" fill="#0F172A">Work Skills · 分层插件架构与多端软链同步</text>
   <rect x="720" y="16" width="174" height="24" rx="12" fill="#E2E8F0" />
-  <text x="807" y="32" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">5 Plugins · 19 Skills</text>
+  <text x="807" y="32" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">5 Plugins · 20 Skills</text>
 
   <!-- Layer 1: Core Stack -->
   <rect x="24" y="52" width="872" height="66" rx="12" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6" />
@@ -26,7 +26,7 @@
   <text x="76" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">大脑层</text>
   <text x="126" y="80" font-size="13.5" font-weight="700" fill="#0F172A">plugins/core-stack</text>
   <text x="282" y="80" font-size="12" font-weight="600" fill="#059669">● Enabled</text>
-  <text x="38" y="105" font-size="12" fill="#475569">rules/AGENTS.md（5 条底线） ｜ /change-mode（6 套场景剧本） ｜ /verify-numbers ｜ /interrogate ｜ /handoff ｜ /retro</text>
+  <text x="38" y="105" font-size="12" fill="#475569">rules/AGENTS.md（5 条底线） ｜ /change-mode（6 套场景剧本） ｜ /verify-numbers ｜ /interrogate ｜ /handoff ｜ /rsi ｜ /retro</text>
 
   <!-- Layer 2: Domain Plugins -->
   <!-- GPU Infer Kit -->

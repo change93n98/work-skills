@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+.rsi-state/
+ledger.sqlite3*
+.rsi-runs/
+.rsi-releases/

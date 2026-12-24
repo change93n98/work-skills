@@ -353,6 +353,8 @@ def main(argv=None):
         sub.add_argument('--output-dir', required=True, type=Path)
         sub.add_argument('--label', default='prof-report', help='Output filename prefix (letters, digits, dot, dash, underscore)')
         sub.add_argument('--no-xlsx', action='store_true')
+        sub.add_argument('--scan', action='store_true',
+                         help='After export, write a read-only classification review to <label>.findings.json')
         sub.add_argument('--node')
         sub.add_argument('--node-modules')
         sub.add_argument('--overwrite', action='store_true', help='Replace prior report outputs; never the source XLSX')
@@ -365,6 +367,9 @@ def main(argv=None):
             raise ValueError('unsafe --label')
         runtime = None if args.no_xlsx else exporter_runtime(args)
         out = args.output_dir.expanduser().resolve()
+        findings = out/(args.label+'.findings.json')
+        if args.scan and findings.exists():
+            raise ValueError('findings exist: choose another label or run scan_report.py separately')
         outputs = [out/(args.label+suffix) for suffix in ('.json','.csv','.txt','.xlsx','.sql')]
         if not args.overwrite and any(p.exists() for p in outputs):
             raise ValueError('report exists: choose another label/output directory or --overwrite')
@@ -394,7 +399,10 @@ def main(argv=None):
                 from moe_context import MoeContextIndex
                 device_index=index if args.mode=='step' else None
                 context_index=MoeContextIndex(tp,classifier,device_index,categories=categories,device_id=args.device_id,track_ids=args.track_id)
-                context_evidence=context_index.window(raw,classifier,metadata)
+                # Constrain residual promotions to the audited production symbol.
+                context_evidence=context_index.window(raw,classifier,metadata, linear_symbols={
+                    'void slave_gemm_m8n256k128_fp16<1536u, false, false>(GemmM8N256K128Args)'
+                })
                 if context_evidence:metadata['moe_context']={'matched_cpu_op_scopes_in_trace':context_index.scope_count,
                     'resolution_version':context_index.resolution_version,
                     'reviewed_symbol_count':len(context_evidence),'basis':'same-trace verified expert API launches'}
@@ -402,6 +410,11 @@ def main(argv=None):
                 gdn_evidence = gdn_context(tp, raw, classifier, metadata, context_index.index,
                     categories=categories, device_id=args.device_id, track_ids=args.track_id)
                 context_evidence.update(gdn_evidence)
+                if classifier.platform == 'nv':
+                    from cuda_sources import cuda_sources
+                    context_evidence.update(cuda_sources(tp, raw, classifier, metadata,
+                        context_index.index, context_evidence, context_index.expert_launches,
+                        categories=categories, device_id=args.device_id, track_ids=args.track_id))
             finally:
                 tp.close()
             metadata['stage'] = args.stage
@@ -464,6 +477,9 @@ def main(argv=None):
                 raise ValueError('XLSX exporter returned without saving the requested workbook')
         print('\n'.join(text[:3]))
         print('Report:', outputs[3] if runtime else report_path)
+        if args.scan:
+            from scan_report import run
+            return run([report_path], findings)
         return 0
     except (ValueError,ImportError,OSError,subprocess.CalledProcessError) as exc:
         parser.exit(2,f'ERROR: {exc}\n')

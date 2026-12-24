@@ -2,6 +2,21 @@
 
 分层管理的个人 Agent 插件与技能仓库：将**普适工程底座**、**高频 GPU/推理工具**、**安全审计与申报工具**、**低频运维/专项包**与**历史归档**彻底解耦，通过软链实现 Antigravity / Codex / Claude Code 多端统一同步，避免上下文膨胀与拷贝漂移。
 
+## RSI 1.0 · 跨技能改进
+
+在仓库根目录使用 Python 3.10+。无需启动服务。以下命令检查技能包、运行一组本地测试，并查看当前任务记录。
+
+```bash
+python scripts/rsi.py doctor
+python scripts/test_rsi_repository.py
+python scripts/rsi.py run --skill rsi --check local-tests -- python -B -m unittest discover -s plugins/core-stack/skills/rsi/scripts
+python scripts/rsi.py status --skill rsi
+```
+
+新增技能会自动加入目录。用 `begin` 和 `end` 跟踪非命令任务，用 `feedback` 补齐事后成本和解决结果，用 `adoption` 记录实际采纳。通过 `queue`、`review`、`trial` 和 `release` 执行有证据的改进。用 `cycle` 比较下一轮复核策略。日常任务不自动上传或记录对话，账本留在本机用户目录。
+
+[从任务记录到验收的操作示例](plugins/core-stack/skills/rsi/references/workflow.md) · [通用反馈协议](plugins/core-stack/skills/rsi/references/utility.md) · [可回滚发布](plugins/core-stack/skills/rsi/references/releases.md)
+
 ## 整体架构
 
 <picture>
@@ -16,7 +31,7 @@
 
 | 目录 / 插件 | 默认状态 | 定位 | 包含内容 |
 |---|---|---|---|
-| [plugins/core-stack](plugins/core-stack/README.md) | **Enabled** | 大脑层 · 普适工程底座（跨项目/语言通用） | `rules/AGENTS.md`（5 条常驻底线）、`/change-mode`（总入口 + 6 剧本 + `worker.md`）、`/verify-numbers`、`/interrogate`、`/handoff`、`/retro` |
+| [plugins/core-stack](plugins/core-stack/README.md) | **Enabled** | 通用工程基础能力 | `rules/AGENTS.md`、`/change-mode`、`/verify-numbers`、`/interrogate`、`/handoff`、`/rsi`、`/retro` |
 | [plugins/gpu-infer-kit](plugins/gpu-infer-kit/README.md) | **Enabled** | 手脚层 · 高频 GPU/推理主力工具 | `tecovllm-workflow`、`llm-prof`、`vllm-phase-profiler`、`simple-test-scripts`、`remote-dev`、`who-use-gpu` |
 | [plugins/sec-audit-kit](plugins/sec-audit-kit/README.md) | **Enabled** | 安全层 · 白盒 SAST 审计与漏洞申报打包 | `cleancode-audit`（在线/离线扫描、SARIF 聚类、白盒深审与批量 workflow）、`vuln-report-pack`（原生标题 Word、录屏压制、CNNVD/CVE 预检打包） |
 | [plugins/env-ops-kit](plugins/env-ops-kit/README.md) | **Disabled** | 运维层 · 低频远程环境配置与排障 | `codex-remote-setup`、`remote-agent-config`、`cc-switch-claude-401`、`install-vscode-server` |
@@ -28,7 +43,7 @@
 ## 项目结构
 
 <details>
-<summary>点击展开完整目录树（5 Plugins · 19 Skills）</summary>
+<summary>点击展开完整目录树（5 Plugins · 20 Skills）</summary>
 
 ```text
 work-skills/
@@ -48,6 +63,7 @@ work-skills/
 │   │       ├── verify-numbers/            # 实验/基准数据变量控制与核验
 │   │       ├── interrogate/               # 提交前对抗审查
 │   │       ├── handoff/                   # 长会话断点交接快照
+│   │       ├── rsi/                       # 通用证据检索与逐项复核
 │   │       └── retro/                     # 任务后复盘与 skill 优化提案
 │   ├── gpu-infer-kit/                     # [Enabled] GPU / 加速卡推理与性能分析
 │   │   ├── plugin.json
@@ -97,7 +113,7 @@ cd ~/work/work-skills
 # 1. Antigravity（挂载全部 5 个插件到 ~/.gemini/config/plugins/，自动关闭声明 disabled:true 的 2 个包）
 bash scripts/install.sh --target agy
 
-# 2. Codex（软链 3 个默认启用插件下的 13 个高频 Skill 到 ~/.codex/skills/）
+# 2. Codex（软链 3 个默认启用插件下的 14 个高频 Skill 到 ~/.codex/skills/）
 bash scripts/install.sh --target codex
 
 # 3. Claude Code（软链默认启用 Skill 到 ~/.claude/skills/；追加 --all 同时挂载低频包）
@@ -140,6 +156,7 @@ agy plugin enable sec-audit-kit
   - **`/interrogate`**：提交/合入前做基于代码与执行证据的对抗审查；
   - **`/handoff`**：长会话暂停或交接前生成紧凑续跑快照；
   - **`/retro`**：任务完成后复盘摩擦点，产出可落地的 skill/脚本改进提案。
+  - **[`/rsi`](plugins/core-stack/skills/rsi/SKILL.md)** 支持跨技能证据复核、Retro 提案、[隔离试验](plugins/core-stack/skills/rsi/references/trials.md)、[反馈学习](plugins/core-stack/skills/rsi/references/policies.md)和[按影响、解决概率及成本选择复核项](plugins/core-stack/skills/rsi/references/utility.md)。获得授权后可[发布版本、检查状态或回滚](plugins/core-stack/skills/rsi/references/releases.md)。
 
 ### 2. GPU / 加速卡推理与性能分析（`gpu-infer-kit`）
 

@@ -13,6 +13,7 @@ class MoeContextIndex:
     resolution_version = 'moe-source-attribution-v2'
 
     def __init__(self, tp, classifier, device_index=None, **device_scope):
+        self.tp = tp
         self.index = device_index
         self.expert_launches = {}
         self.scope_count = 0
@@ -61,12 +62,13 @@ class MoeContextIndex:
             original_association_basis=link['basis'])
         return sources[0],'conflicting-links-same-expert-scope',conflict
 
-    def window(self, raw, classifier, metadata):
+    def window(self, raw, classifier, metadata, *, linear_symbols=None):
         if not self.expert_launches:
             return {}
         start,end=int(metadata['absolute_start_ts_ns']),int(metadata['absolute_end_ts_ns'])
         tracks=set(metadata['track_ids'])
         eligible={r['name']:r for r in raw if classifier.classify_detail(r['name'])['category']=='gemm'}
+        residual_by_id = {}
         stats=defaultdict(lambda:dict(count=0,duration_ns=0,expert_count=0,expert_duration_ns=0,
             ambiguous_count=0,bases=Counter(),rules=[],expert_ids=[],residual_ids=[],conflicts=[]))
         for event in self.index.events:
@@ -80,6 +82,7 @@ class MoeContextIndex:
                 s['rules'].append(source);s['expert_ids'].append(event['id'])
                 if conflict:s['conflicts'].append(conflict)
             else:
+                residual_by_id[event['id']] = event
                 s['residual_ids'].append(event['id'])
                 if candidates & self.expert_launches.keys() or link['possible'] & self.expert_launches.keys():
                     s['ambiguous_count']+=1
@@ -120,11 +123,38 @@ class MoeContextIndex:
                     residual_detail.update(confidence='unknown',category_confidence='unknown',
                         category_candidates=['gemm','group gemm'],ambiguity_reasons=[
                             'Expert API role is not resolved for these invocations; retain the name-based GEMM bucket.'])
-                    detail['allocations']=[
-                        dict(record_count=s['expert_count'],duration_ns=s['expert_duration_ns'],
-                            event_ids=s['expert_ids'],classification=expert_detail),
-                        dict(record_count=len(s['residual_ids']),duration_ns=s['duration_ns']-s['expert_duration_ns'],
-                            event_ids=s['residual_ids'],classification=residual_detail)]
+                    residual_events=[residual_by_id[eid] for eid in s['residual_ids']]
+                    from direct_sources import direct_sources
+                    direct=direct_sources(self.tp, self.index, residual_events,
+                                          {'sdaaLaunchKernel'}, self.expert_launches) if (
+                        classifier.platform=='teco' and self.tp is not None
+                        and (linear_symbols is None or name in linear_symbols)) else {}
+                    confirmed={eid for eid,hit in direct.items()
+                               if hit['ops']==['_C_sdaa::weight_only_linear']}
+                    detail['allocations']=[dict(record_count=s['expert_count'],duration_ns=s['expert_duration_ns'],
+                                               event_ids=s['expert_ids'],classification=expert_detail)]
+                    for resolved in (True,False):
+                        subset=[e for e in residual_events if (e['id'] in confirmed)==resolved]
+                        if not subset:
+                            continue
+                        part_detail=residual_detail
+                        if resolved:
+                            part_detail=dict(classifier.classify_detail(name),
+                                confidence='high', category_confidence='high', semantic_type='weight_only_linear',
+                                rule_id='teco.cpu.weight_only_linear', rule_platform='trace',
+                                reason='teco:direct-cpu-scope', category_candidates=['gemm'],
+                                ambiguity_reasons=[], matched_pattern=None,
+                                evidence=['Direct _C_sdaa::weight_only_linear via flow and correlation'],
+                                native_sources=[dict(event=e['id'],**direct[e['id']]) for e in subset])
+                        detail['allocations'].append(dict(record_count=len(subset),
+                            duration_ns=sum(e['dur'] for e in subset),event_ids=[e['id'] for e in subset],
+                            classification=part_detail))
+                    if confirmed:
+                        evidence['confirmed_linear_count']=len(confirmed)
+                        evidence['unresolved_count']=len(residual_events)-len(confirmed)
+                        detail['ambiguity_reasons']=[f"Mixed roles split by source. {evidence['unresolved_count']} residual calls unresolved."]
+                        if not evidence['unresolved_count']:
+                            detail.update(confidence='high',category_confidence='high',ambiguity_reasons=[])
                     for part in detail['allocations']:
                         part['window_absolute_pct']=part['duration_ns']/(end-start)*100
             out[name]=detail
