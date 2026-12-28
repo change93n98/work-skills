@@ -35,9 +35,14 @@ def record(folder,target,package,pin,review,state):
     with closing(sqlite3.connect(directory/'feedback.sqlite3')) as db,db:
         db.execute("""CREATE TABLE IF NOT EXISTS decisions(
             skill TEXT,item TEXT,task TEXT,version TEXT,pin TEXT,action TEXT,at INTEGER)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS releases(
+            skill TEXT,item TEXT,version TEXT,pin TEXT,old_rev TEXT,new_rev TEXT,
+            PRIMARY KEY(skill,item,pin))""")
         db.execute('BEGIN IMMEDIATE')
         count=0
         for item in selected:
+            db.execute('INSERT OR IGNORE INTO releases VALUES(?,?,?,?,?,?)',
+                       (skill,item['id'],manifest['version'],pin,manifest['before'],manifest['after']))
             for task in item['tasks']:
                 key=(skill,item['id'],task)
                 last=db.execute("""SELECT action,pin FROM decisions WHERE skill=? AND item=? AND task=?

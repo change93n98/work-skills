@@ -17,6 +17,8 @@ Universal, domain-agnostic engineering workflow plugin—inspired by the single-
 
 [Space backup and offline recovery](skills/kb-search/references/space-backup.md) can include the whole authorized Wiki. The local backup job follows changes and the archive receipt records the verified recovery version.
 
+[Cross-task feedback](skills/learn/references/impact.md) links applied knowledge to the page revision, evaluates named release changes against matched samples, and flags regressions for review. A completed task alone never proves an improvement.
+
 ## Usage
 
 Use the [RSI repository workflow](skills/rsi/references/workflow.md) to register work, review repeated friction, validate candidate changes, and track confirmed outcomes. From the repository root, `python scripts/rsi.py doctor` inspects all plugin packages without executing their workflows.

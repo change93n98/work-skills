@@ -250,7 +250,15 @@ def on_finish(state,tasks,outcome,online=True):
     result={}
     for task in tasks:
         try:result[task]=finish(state,task,outcome)
-        except Exception as e:result[task]=dict(error=type(e).__name__,pending=True)
+        except Exception as e:
+            result[task]=dict(error=type(e).__name__,pending=True)
+            continue
+        if state.resolve()==kr.STATE.resolve():
+            try:
+                import learn_impact
+                result[task]['impact']=learn_impact.capture(state.parent,task)
+            except Exception as e:
+                result[task]['impact']=dict(pending=True,error=type(e).__name__)
     try:
         updates={}
         if online and state.resolve()==kr.STATE.resolve() and not os.environ.get('KB_REVIEW_OFFLINE'):

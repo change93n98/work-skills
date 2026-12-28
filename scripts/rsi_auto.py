@@ -95,6 +95,19 @@ def main():
         state=a.state.expanduser().resolve()
         if a.action=='start':
             result=start(repo,state,a.paths)
+            if result and (state/'learn/impact.sqlite3').is_file():
+                try:
+                    sys.path.insert(0,str(ROOT/'plugins/core-stack/skills/learn/scripts'))
+                    import learn_impact
+                    for name in result:
+                        current=learn_impact.receipt(state,result[name])
+                        hints=learn_impact.brief(state,name,current['revision'])
+                        if hints['knowledge'] or hints['checks']:
+                            # No content, paths, or links in the automatic receipt.
+                            print('Learn feedback available (learn impact brief --skill '+name+' --task '+result[name]+')',
+                                  file=sys.stderr)
+                except Exception as exc:
+                    print('Learn briefing skipped: '+type(exc).__name__,file=sys.stderr)
         else:
             result=end(repo,state,a.ids,a.outcome,a.retries,a.corrections)
         print(json.dumps(result,ensure_ascii=False))

@@ -2,7 +2,7 @@
 
 分层管理的个人 Agent 插件与技能仓库：将**普适工程底座**、**高频 GPU/推理工具**、**安全审计与申报工具**、**低频运维/专项包**与**历史归档**彻底解耦，通过软链实现 Antigravity / Codex / Claude Code 多端统一同步，避免上下文膨胀与拷贝漂移。
 
-## Learn V0.3 · 从任务中学习
+## Learn V0.5 · 从任务中学习
 
 使用 [`/learn`](plugins/core-stack/skills/learn/SKILL.md) 提炼当前可见会话的经验，或用 `/learn task 任务编号或描述` 限定一项。知识草案与技能建议只在本机待审，技能建议按生产者进入独立 RSI 复核包。使用 `python scripts/rsi.py learn --help` 查看[命令行与事实输入](plugins/core-stack/skills/learn/references/input.md)。
 
@@ -13,6 +13,8 @@ python scripts/rsi.py learn session --input facts.json
 python scripts/rsi.py learn task task-a --input facts.json
 python scripts/rsi.py learn archive status
 ```
+
+[跨任务反馈](plugins/core-stack/skills/learn/references/impact.md)分别跟踪资料检索、实际复用、后续效果和技能改进。用 `python scripts/rsi.py learn impact report` 查看结果。任务收尾只关联已核实的引用，用户和 Agent 需要根据真实产物确认应用及效果。历史重放、独立实战和模拟测试分开统计，回归证据在下一轮复核中单独提示。
 
 ## RSI 1.0 · 跨技能改进
 

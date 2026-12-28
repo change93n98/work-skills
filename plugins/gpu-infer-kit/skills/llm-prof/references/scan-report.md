@@ -26,7 +26,7 @@ python scripts/scan_report.py --manifest reports.txt --threshold-pct 1 --output 
 
 ## 补充来源与复核交接
 
-在 `prof.py step`、`window` 或 `xlsx` 中可选传入 `--capture-meta capture.json`，例如 `{"rank":0,"library_version":"v1.2"}`。只填写已证实的 rank、graph_mode、library_version、library_sha256 和 source_sha256。启用后自动计算实际输入文件的摘要，显式提供的摘要必须一致。缺失值不从文件名推断，矛盾值报错。未使用此参数时保留原输出。启动扫描时会列出待补充的字段。
+在 `prof.py step`、`window` 或 `xlsx` 中可选传入 `--capture-meta capture.json`，例如 `{"rank":0,"library_version":"v1.2"}`。只填写已证实的 rank、graph_mode、library_version、library_sha256 和 source_sha256。启用后自动计算实际输入文件的摘要，显式提供的摘要必须一致。缺失值不从文件名推断，矛盾值报错。未指定元数据文件时，`prof.py step` 与 `window` 加 `--scan` 会将原始文件摘要与可核实的 rank 写入扫描结果的 inputs，分类报告保持兼容。仅在这次显式选择的 trace 头部、事件数组前最多 1 MiB 的顶层 distributedInfo 中查找 rank，找不到时保留未知。独立扫描现成报告不会沿报告路径打开其他文件。外部声明的 rank 与头部矛盾时拒绝输出矛盾的结果。运行库信息和图模式仍需独立证据。启动扫描时会列出待补充的字段。
 
 ```text
 python scripts/review_followup.py --scan new.findings.json --packet packet.json --review review.json --out open.json

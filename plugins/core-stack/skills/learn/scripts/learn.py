@@ -1,4 +1,4 @@
-"""Learn 0.3. Local, review-only proposals for a session or one exact task."""
+"""Learn 0.5. Local, review-only proposals for a session or one exact task."""
 from pathlib import Path
 import argparse
 import json
@@ -24,7 +24,7 @@ def escape(text):
 def render(result):
     counts=result['counts']
     title="指定任务" if result['scope']=='task' else "整次会话"
-    lines=[f"# Learn V0.3 · {title}", "",
+    lines=[f"# Learn V0.5 · {title}", "",
            f"共 {len(result['tasks'])} 个任务，知识记录 {counts['knowledge']} 条（关联既有记录 {counts['linked']} 条），新增技能建议 {counts['skills']} 条。本次复盘只生成本机报告。",""]
     for t in result['tasks']:
         state={'passed':'完成','blocked':'受阻','failed':'失败'}[t['status']]
@@ -67,6 +67,26 @@ def render(result):
         for item in result['adopted']:
             versions=sorted({r['version'] for r in item['feedback'].values()})
             lines.append(f"- {escape(item['title'])} · {item['skill']} · {', '.join(versions)}")
+    if result.get('impact'):
+        impact=result['impact']
+        lines+=['','## 跨任务验证','']
+        def outcome_label(data):
+            names=dict(helpful="有帮助",applied="已采用待验证",neutral="没有改善",harmful="有负面影响",
+                       better="改善",worse="退化",mixed="结论不一致",unchanged="未超出阈值",
+                       inconclusive="证据不足",guard_failed="保护条件失败")
+            return "、".join(f"{names.get(k,k)} {n} 份" for k,n in sorted(data.items()))
+        modes=dict(observed="后续实战",replay="历史重放",synthetic="模拟测试")
+        for entry in impact['knowledge']:
+            lines.append(f"- 知识 {entry['item']} · 修订 {entry['revision']} · 匹配 {entry['matched_tasks']} 个任务，明确采用 {entry['applied_tasks']} 个任务")
+            for outcome in entry['outcomes']:
+                lines.append(f"  - {modes[outcome['kind']]} · 去重输入 {outcome['distinct_inputs']} 份 · {outcome_label(outcome['counts'])}")
+        for entry in impact['changes']:
+            lines.append(f"- {entry['skill']} · {entry['version']} · {entry['metric']} · {modes[entry['kind']]} · 去重输入 {entry['distinct_inputs']} 份 · {outcome_label(entry['counts'])}")
+        if (any(r['kind']=='replay' for r in impact['changes']) or
+                any(o['kind']=='replay' for k in impact['knowledge'] for o in k['outcomes'])):
+            lines.append('历史重放可验证流程行为，实际任务的效果仍需独立观察。')
+        if impact['adoptions'] and not impact['changes']:
+            lines.append('已关联版本使用记录，尚无匹配的对照测量，不能根据执行成功推断改进有效。')
     if result['held']:
         lines+=["","## 证据不足",""]
         lines.extend(f"- {p['task']} · {escape(p.get('topic','执行信号'))} · {p['reason']}" for p in result['held'])
@@ -139,6 +159,9 @@ def save(result,state,directory):
 def main(argv=None):
     argv=sys.argv[1:] if argv is None else argv
     import learn_feedback
+    if argv and argv[0]=='impact':
+        import learn_impact
+        return learn_impact.main(argv[1:])
     if argv and argv[0]=='backup':
         import kb_space,kb_search
         try:
@@ -154,7 +177,7 @@ def main(argv=None):
             return learn_archive.main(argv[1:])
         except kb_search.SearchError as exc:
             sys.exit("Archive provider unavailable: "+str(exc))
-    parser=argparse.ArgumentParser(description=__doc__,epilog="Review a publication with archive --help, manage space backups with backup --help, or record an adoption with feedback --help")
+    parser=argparse.ArgumentParser(description=__doc__,epilog="Cross-task evidence: impact --help. Other subcommands: archive, backup, feedback.")
     parser.add_argument("mode",choices=("session","task"),nargs="?",default="session")
     parser.add_argument("id",nargs="?")
     parser.add_argument("--input",metavar="JSON",help="learn-session/0.1 file or - for stdin")
@@ -166,7 +189,19 @@ def main(argv=None):
     parser.add_argument("--state",type=Path,default=Path.home()/'.codex/rsi-state')
     parser.add_argument("--out",type=Path,help="new private directory or previous identical result")
     args=parser.parse_args(argv)
-    result=learn_feedback.annotate(derive(select(args),args.mode,args.only),args.state)
+    rows=select(args)
+    result=learn_feedback.annotate(derive(rows,args.mode,args.only),args.state)
+    import learn_impact
+    linked=[t['task'] for t in rows if t['source']=='ledger']
+    if linked:
+        history=learn_impact.report(args.state,tasks=linked)
+        if args.only=='knowledge':
+            history.update(changes=[],adoptions=[])
+        if args.only=='skill':
+            history['knowledge']=[]
+        if any(history[k] for k in ('knowledge','changes','adoptions')):
+            result['impact']=history
+    learn_impact.recheck(result)
     folder,reused=save(result,args.state,args.out)
     print(json.dumps(dict(scope=args.mode,mode=result["mode"],tasks=len(result['tasks']),
             counts=result["counts"],reused=reused,report=str(folder/'proposals.md')),ensure_ascii=False))

@@ -215,9 +215,14 @@ def scan(paths, threshold=1.0):
     return result
 
 
-def run(paths, output, threshold=1.0):
+def run(paths, output, threshold=1.0, *, identity=None):
     result = scan(paths, threshold)
-    from profile_metadata import missing
+    from profile_metadata import missing,merge
+    if identity and result['complete']:
+        if len(result['inputs'])!=1 or set(identity)-{'source_sha256','rank'}:
+            raise ValueError('expected one directly selected trace')
+        info=next(iter(result['inputs'].values()))
+        info.update(merge({k:info.get(k) for k in identity},identity))
     for key,fields in missing(result).items():
         print("Capture metadata unavailable",key[:12],", ".join(fields),file=sys.stderr)
     save_result(result, output)

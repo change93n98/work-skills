@@ -379,6 +379,7 @@ def main(argv=None):
         context_evidence = None
         if args.mode in ('window','step'):
             source = resolve_trace(args.trace)
+            identity_stat = source.stat() if args.scan else None
             from perfetto.trace_processor import TraceProcessor, TraceProcessorConfig
             tp = TraceProcessor(trace=str(source), config=TraceProcessorConfig(
                 bin_path=args.trace_processor,load_timeout=60))
@@ -429,9 +430,19 @@ def main(argv=None):
             # Use full precision durations/window for category percentages, not rounded raw % sums.
             for item in summary+[excluded]:
                 item['window_absolute_pct']=item['total_duration_us']/metadata['window_duration_us']*100
+        scan_identity=None
         if args.capture_meta:
             from profile_metadata import capture
             metadata=capture(metadata,source,args.capture_meta)
+        if args.scan and args.mode in ('window','step'):
+            from profile_metadata import explicit_rank,merge,trace_identity
+            current=source.stat()
+            if (current.st_size,current.st_mtime_ns)!=(identity_stat.st_size,identity_stat.st_mtime_ns):
+                raise ValueError('trace changed during analysis')
+            if args.capture_meta:
+                scan_identity=merge(dict(rank=metadata.get('rank')),dict(rank=explicit_rank(source)))
+            else:
+                scan_identity=trace_identity(source)
         report = dict(mode=args.mode, source=str(source), metadata=metadata,
             label=args.label if args.label!='prof-report' else
                 (f"{args.stage}-step{args.step if args.step is not None else 2}-device" if args.mode=='step' and args.annotation_id is None
@@ -483,7 +494,7 @@ def main(argv=None):
         print('Report:', outputs[3] if runtime else report_path)
         if args.scan:
             from scan_report import run
-            return run([report_path], findings)
+            return run([report_path], findings,identity=scan_identity)
         return 0
     except (ValueError,ImportError,OSError,subprocess.CalledProcessError) as exc:
         parser.exit(2,f'ERROR: {exc}\n')

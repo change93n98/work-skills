@@ -38,7 +38,7 @@ def checked_bundle(folder):
     require(manifest.get("schema")=="learn-bundle/0.1" and
             rsi.digest(content.read_bytes())==manifest['files']['proposals.json'],'bundle changed')
     data=rsi.read(content)
-    require(data.get('mode')=='propose_only' and data['schema'] in ('learn-proposals/0.1','learn-proposals/0.2','learn-proposals/0.3')
+    require(data.get('mode')=='propose_only' and data['schema'] in ('learn-proposals/0.1','learn-proposals/0.2','learn-proposals/0.3','learn-proposals/0.4','learn-proposals/0.5')
             and rsi.fingerprint(data)==manifest['fingerprint'],'invalid review bundle')
     return data
 
@@ -304,7 +304,9 @@ def archive(request,pin,routing,wiki,path):
             if delta.get("space_backup"):
                 db.execute("INSERT OR REPLACE INTO space_receipts VALUES(?,?,?,?)",
                            (pin,revision,delta["space_backup"]["seq"],int(time.time())))
-            db.execute("UPDATE journal SET state='indexed',updated=? WHERE pin=?",(int(time.time()),pin))
+            # A read-back of an already indexed publication must not move its first-use boundary.
+            indexed_at=row['updated'] if row and row['state']=='indexed' and row['revision']==revision else int(time.time())
+            db.execute("UPDATE journal SET state='indexed',updated=? WHERE pin=?",(indexed_at,pin))
     return dict(pin=pin,url=url,created=created,revision=revision,status=request['status'],index=delta)
 
 
