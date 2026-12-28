@@ -22,3 +22,15 @@ python scripts/scan_report.py --manifest reports.txt --threshold-pct 1 --output 
 5. 先复核同窗口、同 rank、同平台下的最新结果。多类别要查 CPU 调用关联或 graph-off 证据，不能按核名强行改类。低置信度与未知项查符号、版本和实验。输出不构成事实标签，不自动触发 retro、改规则、写知识库、占用 GPU 或发布。含私有路径的清单和结果只在本机保存。
 
 本地的 `scripts/review_findings.py` 仅负责 V0.1 扫描结果的汇总与落盘。用户要求结合知识库复核时，向独立的 `core-stack/skills/rsi` 提供 findings JSON。按完整 ID 关联报告、窗口、调用证据和手册。图回放只能定位到整张图时，记录候选子集与整行的区别。没有明确的逐核调用证据时不跨平台或跨版本移用结论。扫描器本身不依赖 RSI，其他技能自行生成通用输入即可。
+
+
+## 补充来源与复核交接
+
+在 `prof.py step`、`window` 或 `xlsx` 中可选传入 `--capture-meta capture.json`，例如 `{"rank":0,"library_version":"v1.2"}`。只填写已证实的 rank、graph_mode、library_version、library_sha256 和 source_sha256。启用后自动计算实际输入文件的摘要，显式提供的摘要必须一致。缺失值不从文件名推断，矛盾值报错。未使用此参数时保留原输出。启动扫描时会列出待补充的字段。
+
+```text
+python scripts/review_followup.py --scan new.findings.json --packet packet.json --review review.json --out open.json
+python scripts/compare_replay.py a.findings.json b.findings.json --out comparison.json
+```
+
+第一条命令使用审查过的本机 RSI 复核包，要求内容摘要、发现编号、主题和作用域相符。只输出未决项的既有证据、边界和下一步验证，不推断新分类。第二条命令比较单输入扫描结果，唯一忽略项是报告存放位置 `inputs.*.paths`。原始摘要、阶段、rank、时间窗、平台和规则缺失时不能确证相同。不同导出内容、窗口、证据或规则触发差异。退出码 0 表示相同，1 表示有差异，2 表示身份待核实。不要将同一条 trace 的重放算作新增独立实验。

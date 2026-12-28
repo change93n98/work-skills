@@ -44,8 +44,22 @@ class RepositoryWorkflowTests(unittest.TestCase):
         self.cli(*args,'pass')
         self.assertEqual(self.cli('status','--skill','rsi')['rsi']['signals'],0)
 
+    def test_learn_aliases_and_scope(self):
+        data={'schema':'learn-session/0.1','tasks':[dict(task='source-a',skill='demo',
+               status='passed',events=[dict(kind='method',scope='summer',topic='seeds',
+               evidence='case 1',observation='dry',action='water',result='growth',
+               verification='two plots',repeatable=True,step='day one')])]}
+        for channel in ('knowledge','skill'):
+            proc=subprocess.run([sys.executable,'-B',str(CLI),'/learn',channel,'task','source-a',
+                  '--input','-','--state',str(self.root/'state')],input=json.dumps(data).encode(),
+                  cwd=self.root,capture_output=True)
+            self.assertEqual(proc.returncode,0,proc.stderr)
+            counts=json.loads(proc.stdout)['counts']
+            self.assertEqual(counts['skills'],int(channel=='skill'))
+            self.assertEqual(counts['knowledge'],int(channel=='knowledge'))
+
     def test_stage_entry_points(self):
-        for command in ('review','policy','utility','trial','release'):
+        for command in ('review','policy','utility','trial','release','learn','knowledge'):
             subprocess.run([sys.executable,'-B',str(CLI),command,'--help'],cwd=self.root,
                            check=True,capture_output=True)
 

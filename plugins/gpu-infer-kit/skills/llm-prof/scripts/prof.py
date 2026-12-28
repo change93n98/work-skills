@@ -353,6 +353,7 @@ def main(argv=None):
         sub.add_argument('--output-dir', required=True, type=Path)
         sub.add_argument('--label', default='prof-report', help='Output filename prefix (letters, digits, dot, dash, underscore)')
         sub.add_argument('--no-xlsx', action='store_true')
+        sub.add_argument('--capture-meta',type=Path,help='Optional explicit capture identity JSON')
         sub.add_argument('--scan', action='store_true',
                          help='After export, write a read-only classification review to <label>.findings.json')
         sub.add_argument('--node')
@@ -428,6 +429,9 @@ def main(argv=None):
             # Use full precision durations/window for category percentages, not rounded raw % sums.
             for item in summary+[excluded]:
                 item['window_absolute_pct']=item['total_duration_us']/metadata['window_duration_us']*100
+        if args.capture_meta:
+            from profile_metadata import capture
+            metadata=capture(metadata,source,args.capture_meta)
         report = dict(mode=args.mode, source=str(source), metadata=metadata,
             label=args.label if args.label!='prof-report' else
                 (f"{args.stage}-step{args.step if args.step is not None else 2}-device" if args.mode=='step' and args.annotation_id is None

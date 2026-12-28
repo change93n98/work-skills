@@ -8,7 +8,7 @@ description: >
 
 ## 先选入口
 
-用户要求扫描历史 prof、排查分类疑点或试行 RSI 时，按[分类异常扫描](references/scan-report.md)操作。已有分类 JSON 直接交给 `scripts/scan_report.py`，新做 step/window/xlsx 分析加 `--scan` 自动检查。复核项须注明规则版本、窗口和证据，不能当成已证实错分。普通分析仍按原流程运行。
+用户要求扫描历史 prof、排查分类疑点或试行 RSI 时，按[分类异常扫描](references/scan-report.md)操作。已有分类 JSON 直接交给 `scripts/scan_report.py`，新做 step/window/xlsx 分析加 `--scan` 自动检查。复核项须注明规则版本、窗口和证据，不能当成已证实错分。普通分析仍按原流程运行。需要记录已确认的环境、复核未决发现或比较两次扫描时，按同一分册使用 `--capture-meta`、`review_followup.py` 和 `compare_replay.py`。
 
 按用户已提供的输入直接进入对应模式，不需要每次展示菜单或让用户重新选。输入不明确时只询问缺少的模式或关键参数。
 

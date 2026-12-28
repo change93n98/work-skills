@@ -124,6 +124,9 @@ def candidate_portion(detail, flags, choices, dur, count):
 
 def inspect(report, digest, threshold):
     meta = report.get('metadata', {})
+    for field in ('rank','source_sha256','graph_mode','library_sha256','library_version'):
+        if report.get(field) is not None and meta.get(field) is not None and report[field]!=meta[field]:
+            raise ValueError("conflicting capture metadata: "+field)
     rules = report['classification_rules']
     busy = number(report['busy_total_duration_us'])
     if not busy:
@@ -214,6 +217,9 @@ def scan(paths, threshold=1.0):
 
 def run(paths, output, threshold=1.0):
     result = scan(paths, threshold)
+    from profile_metadata import missing
+    for key,fields in missing(result).items():
+        print("Capture metadata unavailable",key[:12],", ".join(fields),file=sys.stderr)
     save_result(result, output)
     print('Scan:', output, result['stats'])
     for item in result['findings'][:3]:

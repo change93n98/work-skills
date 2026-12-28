@@ -1,0 +1,176 @@
+"""Learn 0.2. Local, review-only proposals for a session or one exact task."""
+from pathlib import Path
+import argparse
+import json
+import re
+import sqlite3
+import sys
+import tempfile
+from collections import defaultdict
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from learn_input import rsi, require, select, SKILLS
+from derive import derive
+
+
+def encode(data):
+    return json.dumps(data,ensure_ascii=False,allow_nan=False,sort_keys=True,indent=2).encode('utf8')
+
+
+def escape(text):
+    return re.sub(r'([\\\x60*_{}\[\]()<>!|])',r'\\\1',text)
+
+
+def render(result):
+    counts=result['counts']
+    title="指定任务" if result['scope']=='task' else "整次会话"
+    lines=[f"# Learn V0.2 · {title}", "",
+           f"共 {len(result['tasks'])} 个任务，知识记录 {counts['knowledge']} 条（关联既有记录 {counts['linked']} 条），新增技能建议 {counts['skills']} 条。本次复盘只生成本机报告。",""]
+    for t in result['tasks']:
+        state={'passed':'完成','blocked':'受阻','failed':'失败'}[t['status']]
+        lines.append(f"- {t['task']} · {t['skill']} · {state} · 知识观察 {t['observations']} 条")
+    if counts.get('archived') or counts.get('adopted'):
+        lines+=['',f"已有归档 {counts.get('archived',0)} 条，已记录采纳 {counts.get('adopted',0)} 项。历史回执不代表当前版本仍然有效。"]
+    for group,name,prefix in [('knowledge','知识库更新','K'),('skills','技能改进','S'),('deferred','其余候选','D')]:
+        if group=='deferred' and not result[group]:
+            continue
+        if (group=='knowledge' and result['only']=='skill') or (group!='knowledge' and result['only']=='knowledge'):
+            continue
+        lines+=['',f'## {name}','']
+        if not result[group]:
+            lines.append('NO_CHANGE · 当前没有新的改动建议。')
+        for i,p in enumerate(result[group],1):
+            kind="已有待审项" if p['disposition']=='linked' else "新草案"
+            if group=='knowledge':
+                if p.get('archive'):
+                    state=p['archive']['status']
+                    kind='已归档 · '+{'verified':'已验证','pending':'待验证','conflict':'待核实冲突',
+                                      'resolved':'已消解','retired':'已失效'}.get(state,'需复查')
+                label={'fix':'故障修复','optimization':'优化实践','method':'实践方法','pending':'待验证','conflict':'知识冲突'}
+                if not p.get('archive') or p['category'] not in ('pending','conflict'):
+                    kind+=' · '+label[p['category']]
+            lines += [f"### {prefix}{i} · {escape(p['title'])}", "",
+                      f"{kind} · {', '.join(p.get('producers',[p['skill']]))} · {p['id']}",""]
+            if p.get('archive'):
+                archive=p['archive']
+                import kb_catalog
+                if kb_catalog.valid_url(archive['url']):
+                    lines.append(f"- [已归档原文]({archive['url']}) · 修订 {archive['revision']}")
+            for field,caption in (('basis','依据'),('target','位置'),('action','建议'),('test','验证'),('limit','边界')):
+                lines.append(f"- **{caption}**　{escape(p[field])}")
+            lines+=["- **追溯**　"+' · '.join(escape(e) for e in p['evidence']),""]
+            for observation in p.get('other_observations',[]):
+                lines.append(f"- {observation['task']}　{escape(observation['basis'])}　{escape(observation['limit'])}")
+    if result.get('adopted'):
+        lines+=['','## 已记录采纳的建议','']
+        for item in result['adopted']:
+            versions=sorted({r['version'] for r in item['feedback'].values()})
+            lines.append(f"- {escape(item['title'])} · {item['skill']} · {', '.join(versions)}")
+    if result['held']:
+        lines+=["","## 证据不足",""]
+        lines.extend(f"- {p['task']} · {escape(p.get('topic','执行信号'))} · {p['reason']}" for p in result['held'])
+    lines+=["","确认适用版本与反例后再决定是否采纳。生成报告不修改技能、知识库或历史账本。",""]
+    return "\n".join(lines).encode('utf8')
+
+
+def review_files(result,temp,dest):
+    """Separate per-producer RSI packets. Decisions remain blank for independent review."""
+    groups=defaultdict(list)
+    for p in result['skills']:
+        groups[p['skill']].append(p)
+    files={}
+    for skill,rows in groups.items():
+        prefix="rsi/"+skill+"/"
+        report=dict(schema='skill-findings/0.1',skill=skill,complete=True,stats=dict(issues=len(rows)),findings=[])
+        queries={}
+        lines=[]
+        for p in rows:
+            uid=p['id']
+            queries[uid]=[uid]
+            lines.append(uid+' · '+p['basis']+' · '+' · '.join(p['evidence']))
+            report['findings'].append(dict(id=uid,subject=p['title'],check=p['kind'],
+                scope=dict(tasks=p['tasks']),priority=p['priority'],
+                evidence=[dict(observation=p["basis"],references=p['evidence'])]))
+        source=temp/prefix/'evidence.txt'
+        source.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+        source.write_bytes(('\n'.join(lines)+'\n').encode('utf8'))
+        packet=rsi.prepare(report,queries,sources=[source])
+        published=str(dest/prefix/'evidence.txt')
+        packet['documents']={published:packet['documents'][str(source.resolve())]}
+        for case in packet['cases'].values():
+            for matches in case['matches'].values():
+                for ref in matches:
+                    ref['path']=published
+        files[prefix+'evidence.txt']=source.read_bytes()
+        files[prefix+'findings.json']=encode(report)
+        files[prefix+'packet.json']=encode(packet)
+        files[prefix+'template.json']=encode(dict(packet=rsi.fingerprint(packet),proposals=[],
+            decisions={k:dict(status='',basis='',limit='',next='',references=[]) for k in queries}))
+    return files
+
+
+def save(result,state,directory):
+    digest=rsi.fingerprint(result)
+    root=(directory or state/'learn'/digest[:24]).expanduser()
+    require(not root.is_symlink(),"output may not be a link")
+    dest=root.resolve()
+    boundary=SKILLS.parents[2] if SKILLS.parent.parent.name=="plugins" else SKILLS
+    require(not dest.is_relative_to(boundary),"keep proposals outside the skill repository")
+    dest.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        staging=Path(tmp)/"output"
+        staging.mkdir(mode=0o700)
+        files={"proposals.json":encode(result),"proposals.md":render(result)}
+        files.update(review_files(result,staging,dest))
+        files['manifest.json']=encode(dict(schema="learn-bundle/0.1",fingerprint=digest,
+                                            files={name:rsi.digest(data) for name,data in files.items()}))
+        if dest.exists():
+            require(all((dest/name).is_file() and (dest/name).resolve().is_relative_to(dest)
+                        and (dest/name).read_bytes()==data for name,data in files.items()),
+                    "existing output differs; select a new directory")
+            return dest,True
+        for name,data in files.items():
+            (staging/name).write_bytes(data)
+        staging.rename(dest)
+    return dest,False
+
+
+def main(argv=None):
+    argv=sys.argv[1:] if argv is None else argv
+    import learn_feedback
+    if argv and argv[0]=='feedback':
+        return learn_feedback.main(argv[1:])
+    if argv and argv[0]=='archive':
+        import learn_archive, kb_search
+        try:
+            return learn_archive.main(argv[1:])
+        except kb_search.SearchError as exc:
+            sys.exit("Archive provider unavailable: "+str(exc))
+    parser=argparse.ArgumentParser(description=__doc__,epilog="Review a publication with archive --help or record an adoption with feedback --help")
+    parser.add_argument("mode",choices=("session","task"),nargs="?",default="session")
+    parser.add_argument("id",nargs="?")
+    parser.add_argument("--input",metavar="JSON",help="learn-session/0.1 file or - for stdin")
+    parser.add_argument("--receipts",metavar="JSON",help="authorized batch of completion receipts")
+    parser.add_argument("--include",action="append",default=[],metavar="ID",help="session task ID, repeatable")
+    parser.add_argument("--findings",action="append",default=[],metavar="ID=FILE")
+    parser.add_argument("--review",action="append",default=[],metavar="ID=FILE")
+    parser.add_argument("--only",choices=("knowledge","skill","both"),default="both")
+    parser.add_argument("--state",type=Path,default=Path.home()/'.codex/rsi-state')
+    parser.add_argument("--out",type=Path,help="new private directory or previous identical result")
+    args=parser.parse_args(argv)
+    result=learn_feedback.annotate(derive(select(args),args.mode,args.only),args.state)
+    folder,reused=save(result,args.state,args.out)
+    print(json.dumps(dict(scope=args.mode,mode=result["mode"],tasks=len(result['tasks']),
+            counts=result["counts"],reused=reused,report=str(folder/'proposals.md')),ensure_ascii=False))
+    return 0
+
+
+if __name__=='__main__':
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
+    try:
+        sys.exit(main())
+    except (OSError,KeyError,TypeError,ValueError,AttributeError,IndexError,OverflowError,RecursionError,sqlite3.Error) as exc:
+        # Do not echo untrusted payloads, file paths or credential-like values on failure.
+        msg=str(exc) if type(exc) is ValueError and re.fullmatch(r"[A-Za-z0-9_ .;,=/-]{1,125}",str(exc)) else type(exc).__name__
+        sys.exit("Learn rejected input: "+msg)

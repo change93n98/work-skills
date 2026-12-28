@@ -1,0 +1,4 @@
+interface:
+  display_name: "统一知识检索"
+  short_description: "检索本地文档和飞书知识库，按来源提供版本、原文片段及可核对的引用"
+  default_prompt: "用 $kb-search 跨知识库查找相关资料，按来源核对原文并给出引用。"

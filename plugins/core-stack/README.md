@@ -10,6 +10,8 @@ Universal, domain-agnostic engineering workflow plugin—inspired by the single-
   - **`/verify-numbers`** — Variable-lock matrix, harness sensitivity check, and bottleneck attribution before trusting any benchmark or A/B number.
   - **`/interrogate`** — Deterministic local checks + independent subagent adversarial review of a diff (evidence-only findings).
   - **`/handoff`** — Compact <50-line state snapshot to cleanly resume long or interrupted work in a fresh session.
+  - **[`/kb-search`](skills/kb-search/SKILL.md)** searches [configured local and Feishu Wiki sources](skills/kb-search/references/sources.md) with versioned citations, per-source status and optional excerpt verification.
+  - **[`/learn`](skills/learn/SKILL.md)** turns a session or one selected task into local knowledge drafts and per-skill RSI review packets. Review [inputs and scope](skills/learn/references/input.md) before replaying receipts. [Knowledge archiving](skills/learn/references/archive.md) separates read-only drafts from reviewed publication, alias reconciliation and verified indexing.
   - **`/retro`** — Post-task, propose-only retrospective that turns concrete session friction into minimal, hierarchy-vetted improvements to scripts, checks, skills, or rules.
   - **[`/rsi`](skills/rsi/SKILL.md)** — Review findings using a [shared contract](skills/rsi/references/contract.md), test changes in [isolated trials](skills/rsi/references/trials.md), manage [local releases](skills/rsi/references/releases.md), [learn from feedback](skills/rsi/references/policies.md), and [balance impact, resolution probability and cost](skills/rsi/references/utility.md). Each skill supplies its own evidence, units, and acceptance checks.
 
