@@ -11,6 +11,13 @@ def sources(config):
     resolved=dict(config['sources'])
     for name,src in config['sources'].items():
         if src.get('type')!='feishu':continue
+        space=src.get('space_backup',{})
+        alias=space.get('alias') if space.get('enabled') else None
+        if alias:
+            if (alias in resolved or alias in ('local','all') or not re.fullmatch(r'[\w.-]+',alias)
+                    or str(space['space_id']) not in {str(r['id']) for r in src['spaces']}):
+                raise ValueError('invalid or duplicate space alias')
+            resolved[alias]=dict(src,space_scope=str(space['space_id']),primary=name)
         for alias,url in src.get('roots',{}).items():
             if alias in resolved or alias in ('local','all') or not cat.valid_url(url):
                 raise ValueError('invalid or duplicate root alias')
@@ -122,6 +129,8 @@ def _inspect_live(src,topic,limit):
     import kb_failover
     empty=dict(hits=[],more=False,coverage='indexed_terms')
     if os.environ.get('KB_REVIEW_OFFLINE'):return dict(empty,status='partial',warnings=['offline'])
+    if src.get('space_scope'):
+        src=dict(src,spaces=[x for x in src['spaces'] if str(x['id'])==src['space_scope']])
     ids={x['id']:x['name'] for x in src['spaces']}
     try:
         allowed=memberships(src)
@@ -129,18 +138,24 @@ def _inspect_live(src,topic,limit):
     except (KeyError,ValueError,sqlite3.Error,OSError):
         check_connection(src)
         raise
-    if not allowed:
+    if not allowed and not src.get('space_scope'):
         check_connection(src)
         return dict(empty,status='partial',warnings=['empty_scope'])
     import kb_sections
-    visible={u:h for u,h in hints.items() if u in allowed}
+    visible={u:h for u,h in hints.items() if src.get('space_scope') or u in allowed}
     first=kb_sections.representatives(visible)
     candidates=[(u,visible[u]) for u in dict.fromkeys([*first,*visible])]
     if not candidates:check_connection(src)
     hits=[];errors=[]
     for url,entry in candidates[:limit]:
         try:
-            n=live_scope(src,url,entry[0])
+            if src.get('space_scope'):
+                if entry[0]!=src['space_scope'] or not url.startswith(src['space_backup']['site']):
+                    raise ValueError('unbound space')
+                n=kb_cloud.node(src,url,entry[0])
+                if n['obj_type']!='docx':raise ValueError('unexpected document type')
+            else:
+                n=live_scope(src,url,entry[0])
             doc=kb_cloud.get(src,'docs','+fetch','--doc',url,'--detail','with-ids','--doc-format','xml')['document']
             if doc.get('document_id')!=n['obj_token'] or str(doc['revision_id'])!=entry[2]:
                 errors.append('stale_scope')
@@ -153,12 +168,18 @@ def _inspect_live(src,topic,limit):
                 s=compact(''.join(block.itertext()))
                 if term in s.casefold():
                     options.append((block.tag in ('p','table','pre'),s,block.get('id')))
-            if not options:
-                errors.append('unconfirmed_heading')
-                continue
-            part=next((r for r in options if r[0]),options[0])
-            hit=dict(title=n['title'],kind='DOCX',space=ids[entry[0]],url=url,revision=entry[2],
-                     match='body',excerpt=clip(part[1],[term]),block=part[2])
+            if options:
+                part=next((r for r in options if r[0]),options[0])
+                hit=dict(title=n['title'],kind='DOCX',space=ids[entry[0]],url=url,revision=entry[2],
+                         match='body',excerpt=clip(part[1],[term]),block=part[2])
+            else:
+                title=compact(root.findtext('title',''))
+                if cat.normalize(title)!=cat.normalize(topic) or cat.normalize(title)!=cat.normalize(n['title']):
+                    errors.append('unconfirmed_heading')
+                    continue
+                # A page title confirms the source only. Never use it for a polarity claim.
+                hit=dict(title=n['title'],kind='DOCX',space=ids[entry[0]],url=url,revision=entry[2],
+                         match='title',excerpt=title)
             label(src,hit)
             hits.append(hit)
         except SearchError as exc:

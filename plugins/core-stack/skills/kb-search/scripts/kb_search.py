@@ -305,7 +305,8 @@ def confirmed_lookup(src, q, spaces, url, hint, prefer=""):
 def feishu(src, q, limit, verify, prefer="", version=None):
     if len(q) > 30:
         raise SearchError("feishu_query_over_30_characters")
-    spaces = {e["id"]: e["name"] for e in src.get("spaces", [])}
+    spaces = {e["id"]: e["name"] for e in src.get("spaces", [])
+              if not src.get("space_scope") or str(e["id"])==src["space_scope"]}
     if not spaces or any(not re.fullmatch("[0-9]+", s) for s in spaces):
         raise SearchError("missing_or_invalid_wiki_scope")
     hits, seen, errors, hints = [], set(), [], {}
@@ -464,7 +465,7 @@ def search(sources, q, selected, limit=3, verify=1, version=None, prefer=""):
             or not all(isinstance(v, dict) for v in sources.values())):
         raise SearchError("invalid_sources")
     if "all" in selected:
-        names = [k for k,v in sources.items() if not v.get("root_alias")]
+        names = [k for k,v in sources.items() if not (v.get("root_alias") or v.get("space_scope"))]
     elif "local" in selected:
         names = [k for k, v in sources.items() if v.get("type") == "local"]
     else:

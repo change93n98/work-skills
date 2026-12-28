@@ -2,7 +2,7 @@
 
 分层管理的个人 Agent 插件与技能仓库：将**普适工程底座**、**高频 GPU/推理工具**、**安全审计与申报工具**、**低频运维/专项包**与**历史归档**彻底解耦，通过软链实现 Antigravity / Codex / Claude Code 多端统一同步，避免上下文膨胀与拷贝漂移。
 
-## Learn V0.2 · 从任务中学习
+## Learn V0.3 · 从任务中学习
 
 使用 [`/learn`](plugins/core-stack/skills/learn/SKILL.md) 提炼当前可见会话的经验，或用 `/learn task 任务编号或描述` 限定一项。知识草案与技能建议只在本机待审，技能建议按生产者进入独立 RSI 复核包。使用 `python scripts/rsi.py learn --help` 查看[命令行与事实输入](plugins/core-stack/skills/learn/references/input.md)。
 
@@ -29,7 +29,9 @@ python scripts/rsi.py status --skill rsi
 
 [从任务记录到验收的操作示例](plugins/core-stack/skills/rsi/references/workflow.md) · [通用反馈协议](plugins/core-stack/skills/rsi/references/utility.md) · [可回滚发布](plugins/core-stack/skills/rsi/references/releases.md)
 
-## 知识检索 V1.1 与复盘
+## 知识检索 V1.2 与复盘
+
+支持[整个飞书 Wiki 空间的本机加密增量备份](plugins/core-stack/skills/kb-search/references/space-backup.md)。从空间根目录发现新增分类，按修订和资源摘要更新。完成归档后记录备份版本。可以在没有飞书服务、原始资料目录和在线索引的情况下，从独立密钥与版本仓库恢复到新目录并重建检索。
 
 检索同名章节时可以用 `--prefer` 指定手册、版本和平台。已开通本机备份的来源支持[自动故障切换与恢复](plugins/core-stack/skills/kb-search/references/failover.md)。离线证据只覆盖已备份的目录和版本，不自动生成当前云端的知识缺口。
 

@@ -46,9 +46,10 @@ def sample_id(path):
 def local_sources(sources,names):
     """Automatic checks do not submit private finding terms to any remote search API."""
     if not names:
-        names=[k for k,s in sources.items() if s['type']=='local' or s.get('root_alias')]
+        names=[k for k,s in sources.items() if s['type']=='local' or s.get('space_scope')
+               or (s.get('root_alias') and not s.get('space_backup',{}).get('alias'))]
     if not names or any(n not in sources or n in ('local','all') or
-            not (sources[n]['type']=='local' or (sources[n]['type']=='feishu' and sources[n].get('root_alias'))) for n in names):
+            not (sources[n]['type']=='local' or (sources[n]['type']=='feishu' and (sources[n].get('root_alias') or sources[n].get('space_scope')))) for n in names):
         raise ValueError("Use configured local or indexed Wiki scopes for automatic review")
     return names
 
@@ -57,7 +58,7 @@ def inspect_topic(sources,topic,names,limit):
     result=dict(schema='kb-search/1.1',query=topic,sources={})
     for alias in names:
         src=sources[alias]
-        if src.get('root_alias'):
+        if src.get('root_alias') or src.get('space_scope'):
             try:
                 from kb_scopes import inspect_topic as live
                 result['sources'][alias]=live(src,topic,limit)

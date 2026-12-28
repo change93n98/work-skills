@@ -58,3 +58,16 @@ python scripts/rsi.py learn feedback --bundle 本机学习批次 --target 实际
 ## 归档标题与检索
 
 经审核的实践页在索引时登记原提案标题摘要。它只用于当前目录中的精确短标题补查。在线查询必须再次验证可见性与修订，不能用旧标题绕过授权。旧计划或重建索引后，可用 `python scripts/rsi.py learn archive bind --plan plan.json --pin 已审核摘要 --bundle 原始批次 --execute` 重新核实已归档页并登记本机别名。只接受本机已有、仍为当前且已验证的归档回执，不写云端。
+
+## 整库备份确认
+
+开启整库备份后，在批准的空间归档时会依次检查页面修订号、索引和最新恢复点。已写入云端但尚未生成相符备份时，回执保留在核验阶段。请重试原计划，不要另建同名页。既有历史回执没有版本号时不能推断它们已经在备份中，按实际清单验证。
+
+```text
+python scripts/rsi.py learn backup --source wiki list
+python scripts/rsi.py learn backup --source wiki sync --full
+python scripts/rsi.py learn backup --source wiki check
+python scripts/rsi.py learn backup --source wiki restore --out 新目录
+```
+
+独立恢复、回滚和定时条件见[整库备份](../../kb-search/references/space-backup.md)。

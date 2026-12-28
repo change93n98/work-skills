@@ -38,7 +38,7 @@ def checked_bundle(folder):
     require(manifest.get("schema")=="learn-bundle/0.1" and
             rsi.digest(content.read_bytes())==manifest['files']['proposals.json'],'bundle changed')
     data=rsi.read(content)
-    require(data.get('mode')=='propose_only' and data['schema'] in ('learn-proposals/0.1','learn-proposals/0.2')
+    require(data.get('mode')=='propose_only' and data['schema'] in ('learn-proposals/0.1','learn-proposals/0.2','learn-proposals/0.3')
             and rsi.fingerprint(data)==manifest['fingerprint'],'invalid review bundle')
     return data
 
@@ -219,6 +219,8 @@ def history(path):
     db.execute("""CREATE TABLE IF NOT EXISTS journal(
         pin TEXT PRIMARY KEY,space TEXT,parent TEXT,item TEXT,caption TEXT,content TEXT,
         state TEXT,url TEXT,revision TEXT,status TEXT,updated INTEGER)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS space_receipts(
+        pin TEXT PRIMARY KEY,revision TEXT,seq INTEGER,checked INTEGER)""")
     db.commit()
     return db
 
@@ -290,7 +292,18 @@ def archive(request,pin,routing,wiki,path):
         delta=wiki.index(url,revision)
         if request.get("title_key") and request['status']=='verified' and hasattr(wiki,'bind'):
             wiki.bind(request,url,revision)
+        cfg=getattr(wiki,'src',{}).get("space_backup",{})
+        if cfg.get("enabled") and str(cfg.get('space_id',request['space_id']))==request['space_id']:
+            import kb_space
+            delta["space_backup"]=kb_space.update(wiki.src)
+            require(delta["space_backup"]["status"]=="current",
+                    "page verified, space backup pending; retry with the same plan")
+            if isinstance(wiki,Wiki):
+                kb_space.confirm(wiki.src,url,revision,delta["space_backup"]["seq"])
         with db:
+            if delta.get("space_backup"):
+                db.execute("INSERT OR REPLACE INTO space_receipts VALUES(?,?,?,?)",
+                           (pin,revision,delta["space_backup"]["seq"],int(time.time())))
             db.execute("UPDATE journal SET state='indexed',updated=? WHERE pin=?",(int(time.time()),pin))
     return dict(pin=pin,url=url,created=created,revision=revision,status=request['status'],index=delta)
 
@@ -325,7 +338,10 @@ def main(argv):
         if args.journal.exists():
             with closing(sqlite3.connect(args.journal.resolve().as_uri()+'?mode=ro',uri=True)) as db:
                 db.row_factory=sqlite3.Row
-                result=[dict(r) for r in db.execute("SELECT pin,item,state,url,revision,status FROM journal ORDER BY updated")]
+                saved=dict(db.execute("SELECT pin,seq FROM space_receipts")) if db.execute(
+                    "SELECT 1 FROM sqlite_schema WHERE name='space_receipts'").fetchone() else {}
+                result=[dict(r,backup_seq=saved.get(r['pin'])) for r in db.execute(
+                    "SELECT pin,item,state,url,revision,status FROM journal ORDER BY updated")]
     else:
         src,sid,rules=config(args.rules,args.sources)
         if args.mode=='plan':

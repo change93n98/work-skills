@@ -1,4 +1,4 @@
-"""Learn 0.2. Local, review-only proposals for a session or one exact task."""
+"""Learn 0.3. Local, review-only proposals for a session or one exact task."""
 from pathlib import Path
 import argparse
 import json
@@ -24,7 +24,7 @@ def escape(text):
 def render(result):
     counts=result['counts']
     title="指定任务" if result['scope']=='task' else "整次会话"
-    lines=[f"# Learn V0.2 · {title}", "",
+    lines=[f"# Learn V0.3 · {title}", "",
            f"共 {len(result['tasks'])} 个任务，知识记录 {counts['knowledge']} 条（关联既有记录 {counts['linked']} 条），新增技能建议 {counts['skills']} 条。本次复盘只生成本机报告。",""]
     for t in result['tasks']:
         state={'passed':'完成','blocked':'受阻','failed':'失败'}[t['status']]
@@ -55,7 +55,8 @@ def render(result):
                 archive=p['archive']
                 import kb_catalog
                 if kb_catalog.valid_url(archive['url']):
-                    lines.append(f"- [已归档原文]({archive['url']}) · 修订 {archive['revision']}")
+                    stamp=f" · 整库备份第 {archive['backup_seq']} 版" if archive.get('backup_seq') else ""
+                    lines.append(f"- [已归档原文]({archive['url']}) · 修订 {archive['revision']}"+stamp)
             for field,caption in (('basis','依据'),('target','位置'),('action','建议'),('test','验证'),('limit','边界')):
                 lines.append(f"- **{caption}**　{escape(p[field])}")
             lines+=["- **追溯**　"+' · '.join(escape(e) for e in p['evidence']),""]
@@ -138,6 +139,13 @@ def save(result,state,directory):
 def main(argv=None):
     argv=sys.argv[1:] if argv is None else argv
     import learn_feedback
+    if argv and argv[0]=='backup':
+        import kb_space,kb_search
+        try:
+            print(json.dumps(kb_space.main(argv[1:]),ensure_ascii=False))
+        except kb_search.SearchError as exc:
+            sys.exit("Space provider unavailable: "+str(exc))
+        return 0
     if argv and argv[0]=='feedback':
         return learn_feedback.main(argv[1:])
     if argv and argv[0]=='archive':
@@ -146,7 +154,7 @@ def main(argv=None):
             return learn_archive.main(argv[1:])
         except kb_search.SearchError as exc:
             sys.exit("Archive provider unavailable: "+str(exc))
-    parser=argparse.ArgumentParser(description=__doc__,epilog="Review a publication with archive --help or record an adoption with feedback --help")
+    parser=argparse.ArgumentParser(description=__doc__,epilog="Review a publication with archive --help, manage space backups with backup --help, or record an adoption with feedback --help")
     parser.add_argument("mode",choices=("session","task"),nargs="?",default="session")
     parser.add_argument("id",nargs="?")
     parser.add_argument("--input",metavar="JSON",help="learn-session/0.1 file or - for stdin")

@@ -87,8 +87,11 @@ def rebuild(root):
                 CREATE TABLE offline_docs(url TEXT PRIMARY KEY,root TEXT,node TEXT,title TEXT,context TEXT,
                     body TEXT,normalized TEXT);
                 CREATE TABLE recovered(version TEXT);
+                CREATE TABLE offline_alias(alias TEXT,url TEXT,PRIMARY KEY(alias,url));
             """)
             db.execute('INSERT INTO recovered VALUES(?)',(summary['version'],))
+            db.executemany('INSERT INTO offline_alias VALUES(?,?)',
+                           ((k,u) for u,p in items.items() for k in p.get('aliases',[]) if p['kind']=='docx'))
             db.executemany('INSERT INTO offline_docs VALUES(?,?,?,?,?,?,?)',rendered)
             db.executemany('INSERT INTO cloud_scope VALUES(?,?,?,?)',
                            ((u,p['root'],origins[p['root']],p['parent']) for u,p in items.items() if p['kind']=='docx'))
@@ -122,8 +125,20 @@ def offline(src,q,limit,version=None,prefer=''):
             raise ValueError('index is for another snapshot')
         spaces={r[0] for r in db.execute('SELECT DISTINCT space FROM pages')}
         hints=cat.lookup(catalog,spaces,q,prefer)
+        two_names=db.execute("SELECT 1 FROM sqlite_schema WHERE name='offline_alias' AND type='table'").fetchone()
+        alts=set()
+        if two_names:
+            sql="""SELECT a.url FROM offline_alias a JOIN offline_docs d USING(url)
+                   LEFT JOIN page_origin o USING(url) WHERE a.alias=?"""
+            params=[cat.digest(query).hex()]
+            if version:sql+=' AND lower(o.version)=lower(?)';params.append(version)
+            if src.get('root_alias'):sql+=' AND d.root=?';params.append(src['root_alias'])
+            alts={r[0] for r in db.execute(sql,params)}
         filters=['instr(d.normalized,?)>0' for _ in words]
         args=words[:]
+        if len(alts)==1:
+            filters=['(('+' AND '.join(filters)+') OR d.url=?)']
+            args.append(next(iter(alts)))
         if version:filters.append('lower(o.version)=lower(?)');args.append(version)
         if src.get('root_alias'):filters.append('d.root=?');args.append(src['root_alias'])
         sql="""SELECT d.url,d.root,d.node,d.title,d.context,d.body,p.revision,o.manual,o.version
@@ -133,6 +148,9 @@ def offline(src,q,limit,version=None,prefer=''):
             if not re.fullmatch('[a-zA-Z0-9_-]+',node):raise ValueError('bad page id')
             hint=hints.get(url)
             score,hit=rank_document(url,alias,title,body,rev,summary['version'],query,words,hint)
+            if len(alts)==1 and url in alts and query not in cat.normalize(body):
+                hit.update(match='title',excerpt=title,matched_by='reviewed_alias')
+                score=(0,6,True,1)
             hit['path']=str(view/'pages'/node/'reading.md')
             if manual:hit['manual']=manual
             if ver:hit['version']=ver

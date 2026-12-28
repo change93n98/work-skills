@@ -15,6 +15,8 @@ Universal, domain-agnostic engineering workflow plugin—inspired by the single-
   - **`/retro`** — Post-task, propose-only retrospective that turns concrete session friction into minimal, hierarchy-vetted improvements to scripts, checks, skills, or rules.
   - **[`/rsi`](skills/rsi/SKILL.md)** — Review findings using a [shared contract](skills/rsi/references/contract.md), test changes in [isolated trials](skills/rsi/references/trials.md), manage [local releases](skills/rsi/references/releases.md), [learn from feedback](skills/rsi/references/policies.md), and [balance impact, resolution probability and cost](skills/rsi/references/utility.md). Each skill supplies its own evidence, units, and acceptance checks.
 
+[Space backup and offline recovery](skills/kb-search/references/space-backup.md) can include the whole authorized Wiki. The local backup job follows changes and the archive receipt records the verified recovery version.
+
 ## Usage
 
 Use the [RSI repository workflow](skills/rsi/references/workflow.md) to register work, review repeated friction, validate candidate changes, and track confirmed outcomes. From the repository root, `python scripts/rsi.py doctor` inspects all plugin packages without executing their workflows.

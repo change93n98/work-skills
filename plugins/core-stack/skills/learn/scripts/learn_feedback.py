@@ -58,11 +58,16 @@ def annotate(result,state):
     archived=root/'archive.sqlite3'
     if archived.is_file() and result['knowledge']:
         with closing(readonly(archived)) as db:
+            backed=db.execute("SELECT 1 FROM sqlite_schema WHERE name='space_receipts'").fetchone()
             for item in result['knowledge']:
-                row=db.execute("""SELECT status,url,revision FROM journal
+                row=db.execute("""SELECT status,url,revision,pin FROM journal
                     WHERE item=? AND state='indexed' ORDER BY rowid DESC LIMIT 1""",(item['id'],)).fetchone()
                 if row:
                     item['archive']=dict(status=row[0],url=row[1],revision=row[2])
+                    if backed:
+                        receipt=db.execute("SELECT seq FROM space_receipts WHERE pin=? AND revision=?",
+                                           (row[3],row[2])).fetchone()
+                        if receipt:item['archive']['backup_seq']=receipt[0]
     recorded=[]
     decisions=root/'feedback.sqlite3'
     if decisions.is_file() and (result['skills'] or result['deferred']):

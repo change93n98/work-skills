@@ -15,7 +15,8 @@ DENIED = frozenset(("feishu_auth", "feishu_authentication", "feishu_authorizatio
 
 
 def enabled(src):
-    return (src.get("type") == "feishu" and src.get("vault", {}).get("enabled") is True
+    return (src.get("type") == "feishu" and (src.get("vault", {}).get("enabled") is True
+            or src.get("space_backup", {}).get("enabled") is True)
             and src.get("failover", {}).get("enabled") is True and bool(src.get("catalog")))
 
 
@@ -23,7 +24,7 @@ def location(src):
     # The aliases of a configured source share a circuit. The catalog's contents
     # are never used as offline evidence. A replaced catalog can keep its route.
     path = Path(src["catalog"]).expanduser().resolve()
-    scope = [src.get(k) for k in ("roots", "spaces", "snapshots", "vault", "cli", "wsl")]
+    scope = [src.get(k) for k in ("roots", "spaces", "snapshots", "vault", "space_backup", "cli", "wsl")]
     identity = hashlib.sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()
     return path.with_suffix(".route.sqlite"), identity
 
@@ -68,11 +69,13 @@ def maintain(src, *, reconnect=False, read_only=False):
         kb_delta.with_vault(src, data, force=reconnect)
     else:
         kb_delta.with_snapshot(src, data, force=reconnect)
-    vault = data.get("vault", {})
+    vault = data.get("vault", {"status":"current"})
+    space = data.get("space_backup", {"status":"current"})
     snapshot = data.get("snapshot", {})
     pending = (data.get("pending") or data.get("failed") or data.get("window_limited")
-               or snapshot.get("pending") or snapshot.get("error") or vault.get("status") != "current")
-    if vault.get("status") == "current" and (reconnect or vault.get("new_objects")):
+               or snapshot.get("pending") or snapshot.get("error") or vault.get("status") != "current"
+               or space.get("status") != "current")
+    if space.get("status") == "current" and (reconnect or vault.get("new_objects") or space.get("changed")):
         try:
             import kb_backup_index
             release, _, stats = kb_backup_index.index(src)

@@ -59,6 +59,9 @@ def apply(records, path, allowed, *, source=None):
             if ((prior and int(rev)<int(prior[2])) or (retired and int(rev)<=int(retired[1]))):
                 summary["stale"] += 1
                 continue
+            if source and source.get("space_backup",{}).get("enabled"):
+                import kb_space
+                kb_space.enqueue(db,source,r)
             parent = r.get("parent") or url
             family = cat.digest(space+"/"+parent)
             if prior and not delete and int(rev)==int(prior[2]) and family==prior[3] and not r.get('refresh_context'):
@@ -130,7 +133,7 @@ def fetch(src, url, space):
         info=kb.call_lark(src,"wiki","+node-get","--node-token",address,"--space-id",space)
         return info.get("node",info)
     n=get_node(url)
-    if (src.get('snapshots',{}).get('enabled') and n.get('obj_type')=='file'
+    if ((src.get('snapshots',{}).get('enabled') or src.get('space_backup',{}).get('enabled')) and n.get('obj_type')=='file'
             and n.get('node_type')=='origin' and str(n.get('space_id'))==space
             and n.get('node_token')==url.rsplit('/',1)[1]):
         return dict(url=url,space_id=space,parent=n.get('parent_node_token'),kind='file',revision=0)
@@ -157,10 +160,14 @@ def apply_live(src,item):
     import kb_snapshot
     ancestor=item['url'].rsplit('/',1)[0]+'/'+(item.get('parent') or '')
     with closing(connect(src['catalog'])) as db,db:
-        found=db.execute("SELECT root FROM cloud_scope WHERE url=? OR root_url=? LIMIT 1",
-                         (ancestor,ancestor)).fetchone()
-        alias=next((k for k,v in src.get('roots',{}).items() if v==ancestor),None)
-        kb_snapshot.enqueue(db,src,item,alias or (found[0] if found else None))
+        if src.get("space_backup",{}).get("enabled"):
+            import kb_space
+            kb_space.enqueue(db,src,item)
+        if src.get('snapshots',{}).get('enabled'):
+            found=db.execute("SELECT root FROM cloud_scope WHERE url=? OR root_url=? LIMIT 1",
+                             (ancestor,ancestor)).fetchone()
+            alias=next((k for k,v in src.get('roots',{}).items() if v==ancestor),None)
+            kb_snapshot.enqueue(db,src,item,alias or (found[0] if found else None))
     return dict(inserted=0,updated=0,stale=0,unchanged=1)
 
 
@@ -192,8 +199,8 @@ def recent(src, limit=3, seed=False, *, catch_up=False):
         for item in data['results']:
             hit=kb.cloud_hit(item,ids)
             if not hit or hit['kind']!='DOCX' and not (
-                    src.get('snapshots',{}).get('enabled') and hit['kind']=='FILE'
-                    and not hit['title'].startswith('kb8-')):
+                    hit['kind']=='FILE' and (src.get('space_backup',{}).get('enabled') or
+                       src.get('snapshots',{}).get('enabled') and not hit['title'].startswith('kb8-'))):
                 continue
             meta=item['result_meta']
             space=kb.parse_qs(kb.urlsplit(meta['url']).query)['visible_space_id'][0]
@@ -257,6 +264,12 @@ def with_vault(src,result,*,force=False):
             result['vault']=kb_vault.update(src,result.get('snapshot'),force=force)
         except Exception as exc:
             result['vault']=dict(status='pending',problem=type(exc).__name__,retry=True)
+    if src.get('space_backup',{}).get('enabled'):
+        try:
+            import kb_space
+            result['space_backup']=kb_space.update(src)
+        except Exception as exc:
+            result['space_backup']=dict(status='pending',reason=type(exc).__name__,retry=True)
     return result
 
 

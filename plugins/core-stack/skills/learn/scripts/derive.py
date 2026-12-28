@@ -264,7 +264,7 @@ def derive(rows,mode,only):
         candidate['category']={'fix':'fix','optimization':'optimization','method':'method',
                                'gap':'pending','conflict':'conflict'}[candidate['kind']]
         candidate['review_state']='conflict' if candidate['kind']=='conflict' else 'pending'
-    return dict(schema='learn-proposals/0.2',mode='propose_only',scope=mode,only=only,
+    return dict(schema='learn-proposals/0.3',mode='propose_only',scope=mode,only=only,
                 tasks=tasks,knowledge=knowledge,skills=skills[:3],deferred=skills[3:],held=held,
                 counts=dict(knowledge=len(knowledge),linked=sum(x['disposition']=='linked' for x in knowledge),
                             skills=min(3,len(skills)),deferred=max(0,len(skills)-3),held=len(held)))
