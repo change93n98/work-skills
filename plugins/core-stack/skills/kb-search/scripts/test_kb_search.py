@@ -83,6 +83,20 @@ class LocalTests(unittest.TestCase):
 
 
 class WikiTests(unittest.TestCase):
+    @patch("kb_search.subprocess.run")
+    def test_wsl_does_not_open_console(self, run):
+        run.return_value = CompletedProcess([], 0, b'{"ok":true,"data":{"items":[]}}', b"")
+        source = dict(CLOUD, wsl="TestDistro", cli="/usr/bin/lark-cli")
+        with patch.object(kb.subprocess, "CREATE_NO_WINDOW", 0x08000000, create=True):
+            result = kb.call_lark(source, "wiki", "nodes", "list", timeout=65)
+            self.assertEqual(result, {"items": []})
+            self.assertEqual(run.call_args.args[0][:4], ["wsl.exe", "-d", "TestDistro", "--exec"])
+            self.assertEqual(run.call_args.kwargs["creationflags"], 0x08000000)
+            self.assertEqual(run.call_args.kwargs["timeout"], 65)
+            self.assertTrue(run.call_args.kwargs["capture_output"])
+            kb.call_lark(CLOUD, "wiki", "nodes", "list")
+            self.assertEqual(run.call_args.kwargs.get("creationflags", 0), 0)
+
     @patch("kb_search.call_lark")
     def test_wiki_scope_dedup_and_pagination(self, cli):
         cli.side_effect = [{"results": [record(), record(), record("wrong", "999")],

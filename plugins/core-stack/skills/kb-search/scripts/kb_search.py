@@ -182,8 +182,11 @@ def _call_once(src, *args, cwd=None, timeout=22):
             raise SearchError("bad_wsl_config")
         prefix = ["wsl.exe", "-d", src["wsl"], "--exec", "env", "LARKSUITE_CLI_NO_UPDATE_NOTIFIER=1",
                   "LARKSUITE_CLI_NO_SKILLS_NOTIFIER=1"]
+    # pythonw has no console for wsl.exe to inherit during scheduled backups.
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if prefix else 0
     try:
         p = subprocess.run([*prefix, binary, *args, "--as", "user", "--format", "json"],
+                           creationflags=flags,
                            capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout, env=env,
                            cwd=Path.home() if cwd is None else cwd)
     except subprocess.TimeoutExpired:
