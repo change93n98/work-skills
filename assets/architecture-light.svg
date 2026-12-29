@@ -18,7 +18,7 @@
   <!-- Header -->
   <text x="26" y="34" font-size="15" font-weight="700" fill="#0F172A">Work Skills · 分层插件架构与多端软链同步</text>
   <rect x="720" y="16" width="174" height="24" rx="12" fill="#E2E8F0" />
-  <text x="807" y="32" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">5 Plugins · 22 Skills</text>
+  <text x="807" y="32" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">5 Plugins · 25 Skills</text>
 
   <!-- Layer 1: Core Stack -->
   <rect x="24" y="52" width="872" height="66" rx="12" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6" />
@@ -33,9 +33,10 @@
   <rect x="24" y="132" width="296" height="110" rx="12" fill="#FFFFFF" stroke="#059669" stroke-width="1.5" />
   <text x="40" y="156" font-size="13.5" font-weight="700" fill="#0F172A">gpu-infer-kit</text>
   <text x="240" y="156" font-size="12" font-weight="600" fill="#059669">● Enabled</text>
-  <text x="40" y="179" font-size="12" fill="#475569">· tecovllm-workflow · llm-prof</text>
-  <text x="40" y="200" font-size="12" fill="#475569">· vllm-phase-profiler · remote-dev</text>
-  <text x="40" y="221" font-size="12" fill="#475569">· simple-test-scripts · who-use-gpu</text>
+  <text x="40" y="175" font-size="11.5" fill="#475569">· ai-infra · kernel-dev · train-debug</text>
+  <text x="40" y="193" font-size="11.5" fill="#475569">· tecovllm-workflow · llm-prof</text>
+  <text x="40" y="211" font-size="11.5" fill="#475569">· vllm-phase-profiler · remote-dev</text>
+  <text x="40" y="229" font-size="11.5" fill="#475569">· simple-test-scripts · who-use-gpu</text>
 
   <!-- Sec Audit Kit -->
   <rect x="334" y="132" width="302" height="110" rx="12" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6" />

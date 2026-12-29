@@ -1,0 +1,4 @@
+interface:
+  display_name: "算子开发与正确性验证"
+  short_description: "从语义和参考实现到算子接入、边界回归与设备性能验证"
+  default_prompt: "用 $kernel-dev 为这个算子整理输入契约、实现和可执行的正确性验证。"

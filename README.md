@@ -2,6 +2,16 @@
 
 分层管理的个人 Agent 插件与技能仓库：将**普适工程底座**、**高频 GPU/推理工具**、**安全审计与申报工具**、**低频运维/专项包**与**历史归档**彻底解耦，通过软链实现 Antigravity / Codex / Claude Code 多端统一同步，避免上下文膨胀与拷贝漂移。
 
+## 从 AI Infra 问题开始
+
+| 手里的问题 | 使用入口 | 可以立即检查的证据 |
+|---|---|---|
+| 模型服务失败、OOM、吞吐或精度回退 | [ai-infra](plugins/gpu-infer-kit/skills/ai-infra/SKILL.md) | 触发与正常请求、按卡 KV 用量、单因素 A/B 数据 |
+| 新算子开发、融合、移植或数值不符 | [kernel-dev](plugins/gpu-infer-kit/skills/kernel-dev/SKILL.md) | 独立参考、首个超差坐标、分派与负对照 |
+| 训练卡住、loss 异常或恢复后漂移 | [train-debug](plugins/gpu-infer-kit/skills/train-debug/SKILL.md) | 同组通信记录、首个坏步、累积与优化器状态 |
+
+已有 trace 可直接用 `llm-prof`。需要手册或历史依据时由 `kb-search` 查证。复验后用 `/learn task` 提炼知识和可重复的执行步骤，分别审核。完整用法见 [AI Infra 工具与离线检查](plugins/gpu-infer-kit/README.md)。
+
 ## Learn V0.5 · 从任务中学习
 
 使用 [`/learn`](plugins/core-stack/skills/learn/SKILL.md) 提炼当前可见会话的经验，或用 `/learn task 任务编号或描述` 限定一项。知识草案与技能建议只在本机待审，技能建议按生产者进入独立 RSI 复核包。使用 `python scripts/rsi.py learn --help` 查看[命令行与事实输入](plugins/core-stack/skills/learn/references/input.md)。
@@ -60,7 +70,7 @@ python scripts/rsi.py status --skill rsi
 | 目录 / 插件 | 默认状态 | 定位 | 包含内容 |
 |---|---|---|---|
 | [plugins/core-stack](plugins/core-stack/README.md) | **Enabled** | 通用工程基础能力 | `rules/AGENTS.md`、`/change-mode`、`/verify-numbers`、`/interrogate`、`/handoff`、`/kb-search`、`/learn`、`/rsi`、`/retro` |
-| [plugins/gpu-infer-kit](plugins/gpu-infer-kit/README.md) | **Enabled** | 手脚层 · 高频 GPU/推理主力工具 | `tecovllm-workflow`、`llm-prof`、`vllm-phase-profiler`、`simple-test-scripts`、`remote-dev`、`who-use-gpu` |
+| [plugins/gpu-infer-kit](plugins/gpu-infer-kit/README.md) | **Enabled** | 模型、算子、训练与推理诊断 | `ai-infra`、`kernel-dev`、`train-debug`、`tecovllm-workflow`、`llm-prof`、`vllm-phase-profiler`、`simple-test-scripts`、`remote-dev`、`who-use-gpu` |
 | [plugins/sec-audit-kit](plugins/sec-audit-kit/README.md) | **Enabled** | 安全层 · 白盒 SAST 审计与漏洞申报打包 | `cleancode-audit`（在线/离线扫描、SARIF 聚类、白盒深审与批量 workflow）、`vuln-report-pack`（原生标题 Word、录屏压制、CNNVD/CVE 预检打包） |
 | [plugins/env-ops-kit](plugins/env-ops-kit/README.md) | **Disabled** | 运维层 · 低频远程环境配置与排障 | `codex-remote-setup`、`remote-agent-config`、`cc-switch-claude-401`、`install-vscode-server` |
 | [plugins/dcu-blas-kit](plugins/dcu-blas-kit/README.md) | **Disabled** | 专项层 · 海光 DCU BLAS GEMM 对比 | `blas-compare`、`blaslt-compare` |
@@ -71,7 +81,7 @@ python scripts/rsi.py status --skill rsi
 ## 项目结构
 
 <details>
-<summary>点击展开完整目录树（5 Plugins · 22 Skills）</summary>
+<summary>点击展开完整目录树（5 Plugins · 25 Skills）</summary>
 
 ```text
 work-skills/
@@ -95,10 +105,13 @@ work-skills/
 │   │       ├── kb-search/                 # 统一检索本地资料与飞书知识库
 │   │       ├── rsi/                       # 通用证据检索与逐项复核
 │   │       └── retro/                     # 任务后复盘与 skill 优化提案
-│   ├── gpu-infer-kit/                     # [Enabled] GPU / 加速卡推理与性能分析
+│   ├── gpu-infer-kit/                     # [Enabled] AI Infra 与性能分析
 │   │   ├── plugin.json
 │   │   ├── README.md
 │   │   └── skills/
+│   │       ├── ai-infra/                  # 跨层故障、量化、时延与容量对照
+│   │       ├── kernel-dev/                # 算子实现、独立参考与分派验证
+│   │       ├── train-debug/               # 多卡通信、训练数值、续训
 │   │       ├── tecovllm-workflow/         # T100/H100 容器、vLLM 服务、精度/性能/抓 prof
 │   │       ├── llm-prof/                  # Perfetto/Trace 算子分类与跨硬件对比 XLSX
 │   │       ├── vllm-phase-profiler/       # PHASE_GRAPH 阶段与 Graph 模式标注
@@ -143,7 +156,7 @@ cd ~/work/work-skills
 # 1. Antigravity（挂载全部 5 个插件到 ~/.gemini/config/plugins/，自动关闭声明 disabled:true 的 2 个包）
 bash scripts/install.sh --target agy
 
-# 2. Codex（软链 3 个默认启用插件下的 15 个高频 Skill 到 ~/.codex/skills/）
+# 2. Codex（软链 3 个默认启用插件下的 19 个高频 Skill 到 ~/.codex/skills/）
 bash scripts/install.sh --target codex
 
 # 3. Claude Code（软链默认启用 Skill 到 ~/.claude/skills/；追加 --all 同时挂载低频包）

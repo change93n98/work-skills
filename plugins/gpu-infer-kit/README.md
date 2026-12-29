@@ -1,8 +1,19 @@
-# GPU Inference & Profiling Kit (`gpu-infer-kit`)
+# AI Infrastructure & Profiling Kit (`gpu-infer-kit`)
 
-Daily domain skills ("hands & feet") for remote accelerator nodes, TecovLLM/vLLM workflows, profiling analysis, and lean test scripts. Pairs cleanly with `plugins/core-stack`.
+Use the narrowest skill that matches the available evidence. For a symptom spanning multiple layers, begin with `ai-infra`. These skills can use `kb-search` for versioned references and `learn` for reviewed follow-up. The local diagnostics run with Python 3.10+ and the standard library.
 
-## Included Skills
+## Start with the symptom
+
+| Question | Skill and evidence | Offline helper |
+|---|---|---|
+| Where does a request fail? Why did quantization change outputs? | [ai-infra](skills/ai-infra/SKILL.md) suggests local search terms with `plan_lookup.py` and compares the first failing boundary with a working control. | [Request path](skills/ai-infra/references/request.md) and [accuracy](skills/ai-infra/references/accuracy.md) |
+| Can I compare latency across builds? How much KV storage does a batch use? | Keep workload and measurement scope fixed. Use local dimensions per rank. | [compare_runs.py](skills/ai-infra/references/comparison.md) and [kv_budget.py](skills/ai-infra/references/performance.md) |
+| Does this custom operator preserve semantics and actually run? | [kernel-dev](skills/kernel-dev/SKILL.md) checks an independent reference, dispatch, boundaries and integration. | [check_tensor.py](skills/kernel-dev/references/correctness.md) |
+| Why did a job stall, diverge or fail to resume? | [train-debug](skills/train-debug/SKILL.md) checks one run and process group at a time, or compares consecutive optimizer updates. | [rank_window.py](skills/train-debug/references/distributed.md) and [numerical checks](skills/train-debug/references/numerics.md) |
+
+Run `python -B scripts/test_ai_infra.py` at the repository root. The tests use synthetic inputs. A passing local test does not establish accelerator performance, target model accuracy, or training convergence.
+
+## Serving, profiling and operations
 
 - `tecovllm-workflow` — T100 / H100 TecovLLM container build, vLLM serving, perf/accuracy runs, profiling, dump size, and Excel comparison layout
 - `llm-prof` — Multi-platform (NVIDIA / DCU / T100) inference profiling, kernel classification, and cross-hardware comparison XLSX

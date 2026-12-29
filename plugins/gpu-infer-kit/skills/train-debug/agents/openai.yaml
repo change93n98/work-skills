@@ -1,0 +1,4 @@
+interface:
+  display_name: "训练故障诊断"
+  short_description: "排查训练非有限值、断点续训漂移、显存峰值和分布式卡住"
+  default_prompt: "用 $train-debug 找出这次训练在哪一步首次异常，列出能排除相邻原因的最小对照。"

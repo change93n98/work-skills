@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI Infra 跨层排障与模型优化"
+  short_description: "从请求、精度、时延和显存证据定位问题，设计可复现的对照实验"
+  default_prompt: "用 $ai-infra 分析这个模型服务问题，结合知识库找出下一步判别实验。"
