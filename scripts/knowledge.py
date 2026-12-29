@@ -86,6 +86,9 @@ def collect(path,sources,cfg,sample=None,selected=None,extra=(),expected_skill=N
     if expected_skill and skill!=expected_skill:raise ValueError("wrong producer for receipt")
     proof=sample_id(path)
     sample=sample_id(sample)
+    if "sample_sha256" in report:
+        if not sample or sample!=report["sample_sha256"]:
+            raise ValueError("sample does not match findings")
     observations=[]
     probes=set()
     for row in report['findings']:
@@ -286,7 +289,7 @@ def check_open(task,skill,state):
     with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True)) as db:
         db.row_factory=sqlite3.Row
         event=workflow.fetch(db,task)
-        if event['completion'] or event['receipt']['check']!='codex-skill-use':
+        if event['completion'] or event['receipt']['check'] not in workflow.AUTO_CHECKS:
             raise ValueError("not an open skill task")
         if skill and event['receipt']['skill']!=skill:
             raise ValueError("report does not match the active skill")

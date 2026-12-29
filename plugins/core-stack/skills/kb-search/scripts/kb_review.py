@@ -135,7 +135,8 @@ def capture(task,report,sources,state=STATE):
     else:
         with closing(sqlite3.connect((state.parent/'ledger.sqlite3').resolve().as_uri()+'?mode=ro',uri=True)) as ledger:
             event=ledger.execute('SELECT receipt,completion FROM tasks WHERE task=?',(task,)).fetchone()
-            if not event or event[1] is not None or json.loads(event[0])['check']!='codex-skill-use':
+            if not event or event[1] is not None or json.loads(event[0])['check'] not in (
+                    'codex-skill-use','agy-skill-use','agent-skill-use'):
                 raise ValueError("unknown skill task")
     return stage(state,task,[observe(report,sources)])
 

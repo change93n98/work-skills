@@ -111,13 +111,18 @@ def report_signals(row):
                     and not any(v.endswith("."+f) for v in missing)):
                 missing.append(name+"."+f)
     if missing and len(rows)>=2:
-        result.append(item(row,'metadata','补齐报告的复核条件',
-            f"{len(rows)} 条发现关联的报告中，以下字段始终为空："+"、".join(missing[:12])+"。",
+        proposal=item(row,'metadata','补齐报告的复核条件',
+            "本次报告中始终为空的字段包括 "+"、".join(missing[:12])+"。",
             parent+" / 报告生成与完整性检查",
             "在生成报告时从已授权输入或显式参数带入可核实的字段，余项保留未知并列出补采提示，保留旧输入兼容性。",
             "用字段齐全、部分缺失和相互矛盾的三份输入回归。已知值原样保留，缺失有提示，矛盾不得自动填充。",
             limit="空值可能是可选字段。先确认哪些影响判断，不能按文件名推断环境。",
-            priority=3,refs=refs+["发现 "+label(r["id"]) for r in rows[:6]]))
+            priority=3,refs=refs+[f"{row['task']} · {len(rows)} 条观察"]+
+            ["发现 "+label(r["id"]) for r in rows[:6]])
+        # Row count is evidence, not the identity of a missing-field proposal.
+        proposal["id"]=rsi.fingerprint([parent,"metadata",row.get("revision"),
+                                       row.get("evidence_summary",{}).get("mode"),missing])[:24]
+        result.append(proposal)
     open_items=[(r['id'],row['decisions'][r['id']]['status']) for r in rows
                 if r['id'] in row.get('decisions',{}) and
                 row['decisions'][r['id']]['status'] in ('needs_evidence','partial','conflict')]
@@ -249,7 +254,10 @@ def derive(rows,mode,only):
         if only!='knowledge':
             skills.extend(actions+report_signals(row))
         held+=pending
-        meta={k:row[k] for k in ('task','skill','status','source','revision','report_sha','review_sha',
+        if (only!='knowledge' and row.get("task_result",{}).get("observations")
+                and not row.get('report') and not row['observations']):
+            held.append(dict(task=row['task'],channel='skill',reason='有结构化观察，需回读已绑定的原报告或提供复验证据'))
+        meta={k:row[k] for k in ('task','skill','status','source','revision','report_sha','review_sha','evidence_summary',
                                  'retries','corrections') if k in row}
         meta['observations']=len(row['observations'])
         meta["incomplete"]=stats["incomplete"]

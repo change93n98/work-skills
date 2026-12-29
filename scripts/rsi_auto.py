@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Non-recursive Codex skill-use adapter. Only records skills in the requested repository."""
+"""Shared work-skills adapter. Only records skills from the selected source or installed release."""
 import argparse
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,7 +15,11 @@ import workflow as w
 CHECK = 'codex-skill-use'
 
 
-def start(repo, state, paths):
+def start(repo, state, paths, client="codex"):
+    check=client+'-skill-use'
+    w.require(check in w.AUTO_CHECKS,"invalid client")
+    if (ROOT/'.work-skills.json').is_file() and all(Path(p).resolve().is_relative_to(ROOT) for p in paths):
+        repo=ROOT
     catalog = w.discover(repo)
     entries = {(v['path']/'SKILL.md').resolve(): name for name, v in catalog.items()}
     selected = {}
@@ -29,20 +33,23 @@ def start(repo, state, paths):
     try:
         for name in selected:
             ident = 'auto-' + uuid.uuid4().hex[:20]
-            w.begin(db, catalog, name, CHECK, task=ident, group=ident)
+            w.begin(db, catalog, name, check, task=ident, group=ident)
             selected[name] = ident
         return selected
     finally:
         db.close()
 
 
-def end(repo, state, ids, outcome, retries=None, corrections=None):
+def end(repo, state, ids, outcome, retries=None, corrections=None, *, sample=None, artifact=None,
+        findings=None, issues=(), mode="live"):
+    attached=bool(sample or artifact or findings or issues)
+    w.require(not attached or len(set(ids))==1, "bind evidence to one task at a time")
     db = w.connect(state, repo)
     try:
         receipts = [w.fetch(db, i) for i in dict.fromkeys(ids)]
         for event in receipts:
             r = event['receipt']
-            w.require(r['check']==CHECK and r['task'].startswith('auto-'), 'not an automatic receipt')
+            w.require(r['check'] in w.AUTO_CHECKS and r['task'].startswith('auto-'), 'not an automatic receipt')
             if event['completion']:
                 old = event['completion']
                 w.require((old['status'],old['retries'],old['corrections'])==(outcome,retries,corrections),
@@ -51,15 +58,25 @@ def end(repo, state, ids, outcome, retries=None, corrections=None):
         for event in receipts:
             r=event['receipt']
             task=r['task']
+            staged=w.task_result.collected(state,r) if not event['completion'] or attached else []
             if not event['completion']:
                 delta=datetime.now(timezone.utc)-datetime.fromisoformat(r['started'])
                 w.complete(db, task, outcome, elapsed_ms=max(0,int(delta.total_seconds()*1000)),
-                           retries=retries, corrections=corrections)
+                           retries=retries, corrections=corrections,proof=artifact,sample=sample,
+                           findings=findings,issues=issues,mode=mode,staged=staged)
+            elif attached or mode!='live':
+                old=w.task_result.view(event)
+                check=w.task_result.make(r,outcome,sample=sample,artifact=artifact,findings=findings,
+                                         issues=issues,mode=mode,staged=staged)
+                w.require(old==check, "conflicting evidence on completed task")
             saved=w.fetch(db, task)
             skill=r['skill']
-            item=dict(skill=skill, task=task, status=outcome)
+            item=dict(skill=skill, task=task, status=outcome, result=w.task_result.view(saved))
             if w.signals(skill,[saved])['findings']:
                 dest=state/'auto-review'/skill/task
+                # A later decision can close one of several findings. Never overwrite the original packet.
+                if any(k.startswith("resolved-") for k in saved):
+                    dest=dest/("remaining-"+w.fingerprint(w.signals(skill,[saved]))[:16])
                 item['review']=w.queue(skill,[saved],dest)
             result.append(item)
         if (ROOT/'scripts'/'knowledge.py').is_file():
@@ -84,17 +101,23 @@ def main():
     cmds=p.add_subparsers(dest='action',required=True)
     begin=cmds.add_parser('start',help='Supply actual SKILL.md paths, including installed links')
     begin.add_argument('paths',nargs='+')
+    begin.add_argument('--client',choices=('codex','agy','agent'),default='codex')
     finish=cmds.add_parser('finish')
     finish.add_argument('outcome',choices=['passed','failed','blocked'])
     finish.add_argument('ids',nargs='+')
     finish.add_argument('--retries',type=int)
     finish.add_argument('--corrections',type=int)
+    finish.add_argument('--sample',type=Path)
+    finish.add_argument('--artifact',type=Path)
+    finish.add_argument('--findings',type=Path)
+    finish.add_argument('--issue',action='append',default=[])
+    finish.add_argument('--mode',choices=('live','replay','fixture'),default='live')
     a=p.parse_args()
     try:
         repo=a.repo.resolve()
         state=a.state.expanduser().resolve()
         if a.action=='start':
-            result=start(repo,state,a.paths)
+            result=start(repo,state,a.paths,a.client)
             if result and (state/'learn/impact.sqlite3').is_file():
                 try:
                     sys.path.insert(0,str(ROOT/'plugins/core-stack/skills/learn/scripts'))
@@ -109,9 +132,10 @@ def main():
                 except Exception as exc:
                     print('Learn briefing skipped: '+type(exc).__name__,file=sys.stderr)
         else:
-            result=end(repo,state,a.ids,a.outcome,a.retries,a.corrections)
+            result=end(repo,state,a.ids,a.outcome,a.retries,a.corrections,sample=a.sample,artifact=a.artifact,
+                       findings=a.findings,issues=a.issue,mode=a.mode)
         print(json.dumps(result,ensure_ascii=False))
-    except (ValueError,KeyError,TypeError,sqlite3.Error,OSError) as exc:
+    except (ValueError,KeyError,TypeError,AttributeError,sqlite3.Error,OSError) as exc:
         p.error(str(exc))
 
 

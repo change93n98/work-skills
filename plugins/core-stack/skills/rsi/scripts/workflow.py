@@ -16,6 +16,9 @@ import uuid
 from rsi import fingerprint, prepare, read, require, validate, write
 from trial import inventory, sha
 import utility
+import task_result
+
+AUTO_CHECKS = ('codex-skill-use','agy-skill-use','agent-skill-use')
 
 
 def code(s):
@@ -112,6 +115,11 @@ def begin(db,catalog,skill,check,task=None,group=None,findings=None,config=None,
     group=code(group or task)
     record=dict(task=task,skill=skill,group=group,check=code(check),started=now(),
                 revision=fingerprint(inventory(catalog[skill]['path'].resolve())))
+    manifest=catalog[skill]['path'].parents[3]/'.work-skills.json'
+    if manifest.is_file():
+        build=read(manifest)['build']
+        require(re.fullmatch('[0-9a-f]{64}',build),'bad release identity')
+        record['build']=build
     if findings is not None:
         validate(findings)
         require(findings['skill']==skill,'wrong producer')
@@ -201,7 +209,7 @@ def feedback(db,task,outcomes,proof):
 
 
 def complete(db,task,status,*,elapsed_ms=None,tokens=None,retries=None,corrections=None,
-             exit_code=None,outcomes=None,proof=None):
+             exit_code=None,outcomes=None,proof=None,sample=None,findings=None,issues=(),mode="live",staged=()):
     r=fetch(db,task)['receipt']
     require(status in ('passed','failed','blocked'),'invalid task status')
     values=dict(elapsed_ms=elapsed_ms,tokens=tokens,retries=retries,corrections=corrections)
@@ -212,8 +220,16 @@ def complete(db,task,status,*,elapsed_ms=None,tokens=None,retries=None,correctio
     if outcomes is not None:
         require(status!='blocked','blocked task has no outcome')
         validate_labels(r,outcomes)
-    return append(db,task,'completion',dict(at=now(),status=status,exit_code=exit_code,**values,
-                 proof_sha256=sha(proof) if proof else None,outcomes=outcomes))
+    prepared=task_result.make(r,status,sample=sample,artifact=proof,findings=findings,issues=issues,
+                              mode=mode,staged=staged)
+    record=dict(at=now(),status=status,exit_code=exit_code,**values,
+                proof_sha256=prepared['artifact_sha256'],outcomes=outcomes)
+    old=fetch(db,task)['completion']
+    if old and 'result' not in old:
+        require(not (sample or findings or issues or mode!='live'), 'cannot attach to legacy completion')
+    else:
+        record['result']=prepared
+    return append(db,task,'completion',record)
 
 
 def disposition(db,task,decision,proof):
@@ -224,6 +240,18 @@ def disposition(db,task,decision,proof):
         require(event['disposition'] and event['disposition']['decision']=='adopted','no adoption to roll back')
         return followup(db,task,'rollback',dict(at=now(),proof_sha256=sha(proof)))
     return append(db,task,'disposition',dict(at=now(),decision=decision,proof_sha256=sha(proof)))
+
+
+def resolve_observation(db,task,key,decision,proof):
+    result=task_result.view(fetch(db,task))
+    require(decision in ('verified','dismissed') and re.fullmatch('[a-f0-9]{64}',key)
+            and any(row['key']==key for row in result['observations']),'unknown observation')
+    evidence=task_result.file_id(proof)
+    known={result['artifact_sha256'],result['sample_sha256'],result['report_sha256']}
+    for item in result['observations']:
+        known.update([item.get('report_sha256'),item.get('sample_sha256')])
+    require(evidence and proof.stat().st_size and evidence not in known,'need independent review evidence')
+    return followup(db,task,'resolved-'+key,dict(at=now(),decision=decision,proof_sha256=evidence))
 
 
 def tasks(db,skill):
@@ -286,6 +314,7 @@ def signals(skill,events):
         groups=len({x['group'] for x in ev})
         findings.append(dict(id=fingerprint([skill,check,kind])[:20],check=kind,subject=check,
                              priority=groups,scope={'independent_groups':groups},evidence=ev))
+    findings.extend(task_result.unresolved(skill,finished))
     findings.sort(key=lambda x:(-x['priority'],x['id']))
     return dict(schema='skill-findings/0.1',skill=skill,complete=True,findings=findings,
                 recommended=[r['id'] for r in findings[:3]])
@@ -381,7 +410,20 @@ def main(argv=None):
     close.add_argument('--task',required=True)
     close.add_argument('--status',required=True,choices=('passed','failed','blocked'))
     close.add_argument('--outcomes',type=Path)
-    close.add_argument('--proof',type=Path)
+    close.add_argument('--proof','--artifact',type=Path)
+    close.add_argument('--sample',type=Path)
+    close.add_argument('--findings',type=Path)
+    close.add_argument('--issue',action='append',default=[])
+    close.add_argument('--mode',choices=('live','replay','fixture'),default='live')
+    results=actions.add_parser('result',help='read normalized task results, including historical receipts')
+    group=results.add_mutually_exclusive_group(required=True)
+    group.add_argument('--skill')
+    group.add_argument('--task')
+    resolve=actions.add_parser('resolve',help='record an explicit decision on one observation')
+    resolve.add_argument('--task',required=True)
+    resolve.add_argument('--key',required=True)
+    resolve.add_argument('--decision',required=True,choices=('verified','dismissed'))
+    resolve.add_argument('--proof',required=True,type=Path)
     for arg in ('elapsed-ms','tokens','retries','corrections'):
         close.add_argument('--'+arg,type=int)
     choose=actions.add_parser('adoption')
@@ -431,7 +473,13 @@ def main(argv=None):
             elif a.op=='end':
                 result=complete(db,a.task,a.status,elapsed_ms=a.elapsed_ms,tokens=a.tokens,
                        retries=a.retries,corrections=a.corrections,proof=a.proof,
-                       outcomes=read(a.outcomes) if a.outcomes else None)
+                       outcomes=read(a.outcomes) if a.outcomes else None,sample=a.sample,findings=a.findings,
+                       issues=a.issue,mode=a.mode)
+            elif a.op=='result':
+                result=task_result.view(fetch(db,a.task)) if a.task else [
+                    task_result.view(e) for e in tasks(db,a.skill) if e['completion']]
+            elif a.op=='resolve':
+                result=resolve_observation(db,a.task,a.key,a.decision,a.proof)
             elif a.op=='show':
                 result=fetch(db,a.task)
             elif a.op=='feedback':

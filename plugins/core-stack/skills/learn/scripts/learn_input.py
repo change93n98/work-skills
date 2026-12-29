@@ -67,12 +67,21 @@ def ledger_task(root, task):
     if not direct:
         with closing(readonly(root/'ledger.sqlite3')) as db:
             value = db.execute("SELECT receipt,completion FROM tasks WHERE task=?",(task,)).fetchone()
+            resolved = {k[len("resolved-"):] for (k,) in db.execute(
+                "SELECT kind FROM followups WHERE task=? AND kind LIKE 'resolved-%'", (task,))} if db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='followups'").fetchone() else set()
         require(value and value[1],"unknown or unfinished task")
         receipt, result = map(json.loads,value)
         require(receipt['task']==task, "receipt identity mismatch")
         row.update(skill=label(receipt['skill'],True), status=result['status'],
                    revision=receipt['revision'],check=receipt['check'],
                    retries=result.get('retries'),corrections=result.get('corrections'))
+        if 'result' in result:
+            from task_result import view
+            summary=view(dict(receipt=receipt,completion=result))
+            row['task_result']=dict(summary,observations=[x for x in summary['observations'] if x['key'] not in resolved])
+            row['evidence_summary']=dict(coverage=summary['coverage'],mode=summary['mode'],
+                                         observations=len(row['task_result']['observations']))
     path = root/'knowledge/knowledge.sqlite3'
     if path.exists() or direct:
         with closing(readonly(path)) as db:
@@ -179,7 +188,9 @@ def select(args):
             rsi.validate(report)
             require(report['skill']==row['skill'],"findings belong to a different skill")
             if task in authorized:
-                require(any(x.get("report_sha")==digest for x in origins),
+                bound=row.get('task_result',{})
+                require(any(x.get("report_sha")==digest for x in origins)
+                        or bound.get('report_sha256')==digest,
                         "report digest is not bound to that receipt")
             row.update(report=report,report_sha=digest)
         if task in reviews:

@@ -59,9 +59,21 @@ class RepositoryWorkflowTests(unittest.TestCase):
             self.assertEqual(counts['knowledge'],int(channel=='knowledge'))
 
     def test_stage_entry_points(self):
-        for command in ('review','policy','utility','trial','release','learn','knowledge'):
+        for command in ('review','policy','utility','trial','release','learn','knowledge','reduce'):
             subprocess.run([sys.executable,'-B',str(CLI),command,'--help'],cwd=self.root,
                            check=True,capture_output=True)
+
+    def test_result_commands(self):
+        self.cli('begin','--skill','handoff','--check','example','--task','fixture-one')
+        self.cli('end','--task','fixture-one','--status','passed','--mode','fixture','--issue','case-one')
+        result=self.cli('result','--task','fixture-one')
+        self.assertEqual(result['schema'],'skill-result/0.3')
+        self.assertEqual(self.cli('status','--skill','handoff')['handoff']['signals'],1)
+        proof=self.root/'review.txt'
+        proof.write_text('independent simulated review')
+        self.cli('resolve','--task','fixture-one','--key',result['observations'][0]['key'],
+                 '--proof',str(proof),'--decision','dismissed')
+        self.assertEqual(self.cli('status','--skill','handoff')['handoff']['signals'],0)
 
 
 if __name__=='__main__':

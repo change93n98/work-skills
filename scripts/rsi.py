@@ -8,7 +8,7 @@ TOOLS=Path(__file__).resolve().parents[1]/'plugins/core-stack/skills/rsi/scripts
 STAGES={'learn':str(TOOLS.parent.parent/'learn/scripts/learn.py'),
         'knowledge':str(Path(__file__).resolve().with_name('knowledge.py')),
         'review':'rsi.py','trial':'trial.py','release':'release.py',
-        'policy':'policy.py','utility':'utility.py'}
+        'policy':'policy.py','utility':'utility.py','reduce':'reduction.py'}
 
 
 def main(args):
@@ -17,7 +17,7 @@ def main(args):
     if len(args)>1 and args[0]=='learn' and args[1] in ('knowledge','skill'):
         args=['learn',*args[2:],'--only',args[1]]
     if not args or args[0] in ('-h','--help'):
-        print('Repository workflow: doctor, run, begin, end, feedback, adoption, show, status, queue, cycle')
+        print('Repository workflow: doctor, run, begin, end, result, resolve, feedback, adoption, show, status, queue, cycle')
         print('Individual tools: '+', '.join(STAGES)+' (use COMMAND --help)',flush=True)
     tool=STAGES.get(args[0] if args else None,'workflow.py')
     if not (TOOLS/tool).is_file():

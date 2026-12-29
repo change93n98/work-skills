@@ -29,6 +29,9 @@ def render(result):
     for t in result['tasks']:
         state={'passed':'完成','blocked':'受阻','failed':'失败'}[t['status']]
         lines.append(f"- {t['task']} · {t['skill']} · {state} · 知识观察 {t['observations']} 条")
+        if t.get('evidence_summary'):
+            s=t['evidence_summary']
+            lines.append(f"  - 证据类型 {s['coverage']} · 来源 {s['mode']} · 待核观察 {s['observations']} 条")
     if counts.get('archived') or counts.get('adopted'):
         lines+=['',f"已有归档 {counts.get('archived',0)} 条，已记录采纳 {counts.get('adopted',0)} 项。历史回执不代表当前版本仍然有效。"]
     for group,name,prefix in [('knowledge','知识库更新','K'),('skills','技能改进','S'),('deferred','其余候选','D')]:

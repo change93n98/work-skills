@@ -1,6 +1,10 @@
-# Work Skills
+# Work Skills v0.3
 
-分层管理的个人 Agent 插件与技能仓库：将**普适工程底座**、**高频 GPU/推理工具**、**安全审计与申报工具**、**低频运维/专项包**与**历史归档**彻底解耦，通过软链实现 Antigravity / Codex / Claude Code 多端统一同步，避免上下文膨胀与拷贝漂移。
+工作技能由 5 个插件组成。Windows、WSL 的 Codex 与 AGY 可以安装同一份经过核验的发行包。技能输入和产物保持各自格式，任务收尾通过 [统一证据协议](plugins/core-stack/skills/rsi/references/results.md) 进入本机 RSI。查库、实际采纳、效果验证和发布是不同步骤。
+
+- 在仓库运行 `python -B scripts/rsi.py doctor` 检查所有技能的入口与代码结构。
+- 使用 [统一安装与回滚](#快速安装与多端同步) 查看当前构建与链接。已部署的版本通过安装命令切换，不随源码工作区改动而改变。
+- [DCU BLAS 工具](plugins/dcu-blas-kit/README.md) 提供设备识别、输入检查、分轮执行与同口径对比。需要设备的操作单独授权。
 
 ## 从 AI Infra 问题开始
 
@@ -26,7 +30,9 @@ python scripts/rsi.py learn archive status
 
 [跨任务反馈](plugins/core-stack/skills/learn/references/impact.md)分别跟踪资料检索、实际复用、后续效果和技能改进。用 `python scripts/rsi.py learn impact report` 查看结果。任务收尾只关联已核实的引用，用户和 Agent 需要根据真实产物确认应用及效果。历史重放、独立实战和模拟测试分开统计，回归证据在下一轮复核中单独提示。
 
-## RSI 1.0 · 跨技能改进
+## RSI 1.1 · 跨技能改进
+
+用 [精简审计](plugins/core-stack/skills/rsi/references/reduce.md) 区分重复段落、可复用实现、知识资料和可执行检查。在仓库根目录运行 `python -B scripts/rsi.py reduce --out ../skill-audit-01`，输出目录必须是仓库外的新目录。只读检查不会改动被审技能。
 
 在仓库根目录使用 Python 3.10+。无需启动服务。以下命令检查技能包、运行一组本地测试，并查看当前任务记录。
 
@@ -90,7 +96,7 @@ work-skills/
 │   ├── architecture-light.svg             # 仓库整体架构图（浅色主题）
 │   └── architecture-dark.svg              # 仓库整体架构图（深色主题）
 ├── scripts/
-│   └── install.sh                         # 一键软链安装脚本（支持 agy / claude / codex）
+│   └── install.sh                         # 多端安装入口及 Claude 兼容模式
 ├── plugins/
 │   ├── core-stack/                        # [Enabled] 普适工程规范与工作流底座
 │   │   ├── plugin.json
@@ -147,29 +153,32 @@ work-skills/
 
 ## 快速安装与多端同步
 
-使用 [scripts/install.sh](scripts/install.sh) 通过软链挂载；仓库内编辑保存后各端即时生效，无需重复拷贝：
+Python 3.10+。从自己的受信源检出版本后，先预览，再激活。运行时和个人状态分开。Codex 的默认集合由插件清单决定，--all 另装可选包。AGY 安装全部插件目录，已启用和禁用状态由本机管理，安装后通过 `agy plugin list --json` 核对。相同包重复安装无变化。仅首次接管旧版受管链接和 AGY 迁移副本时，在核对位置后加 --adopt。其他同名目录保持不动并报告冲突。
 
 ```bash
-git clone https://github.com/change93n98/work-skills.git ~/work/work-skills
-cd ~/work/work-skills
-
-# 1. Antigravity（挂载全部 5 个插件到 ~/.gemini/config/plugins/，自动关闭声明 disabled:true 的 2 个包）
-bash scripts/install.sh --target agy
-
-# 2. Codex（软链 3 个默认启用插件下的 19 个高频 Skill 到 ~/.codex/skills/）
-bash scripts/install.sh --target codex
-
-# 3. Claude Code（软链默认启用 Skill 到 ~/.claude/skills/；追加 --all 同时挂载低频包）
-bash scripts/install.sh --target claude
-bash scripts/install.sh --target claude --all
-
-# 仅预览挂载动作，不改动文件系统
-bash scripts/install.sh --target agy --dry-run
+git clone https://github.com/change93n98/work-skills.git
+cd work-skills
+python -I -B scripts/workskills.py install --target both --all
+python -I -B scripts/workskills.py install --target both --all --apply
+python -I -B scripts/workskills.py check --target both --all
 ```
 
-> **其他兼容 Agent（Cursor / OpenCode / Gemini CLI 等）**：直接将 `plugins/<kit>/skills/<skill-name>` 软链到对应工具的 skills 目录即可；各 Skill 附带的 `scripts/*.py` 均为标准 Python CLI，也可在终端脱离 Agent 单独运行。
+Windows 可用 `./scripts/install.ps1 -Target both -All` 预览，加 -Apply 激活。WSL 使用 python3，或 `bash scripts/install.sh --target both --all --dry-run` 预览，去掉 --dry-run 执行。原 Claude 链接安装保留在 `bash scripts/install.sh --target claude`，不参与本次统一部署。
 
----
+### 同包部署
+
+```bash
+python -I -B scripts/workskills.py build --out ../release-v03
+python -I -B scripts/workskills.py install --bundle ../release-v03 --target both --all --apply
+python -I -B scripts/workskills.py rollback <backup-id>
+python -I -B scripts/workskills.py rollback <backup-id> --apply
+```
+
+build 只打包 Git 索引中的 VERSION、plugins 和 scripts。构建前审阅暂存区。检查输出的完整 build 摘要，在另一端从同一受信任目录安装并比较。摘要用于检查内容一致性，不能鉴别发布者。同步的内容不含凭据、原始业务数据或个人账本。
+
+- 当前运行目录为 `~/.codex/rsi-auto`。安装按需接管当前用户的技能与插件链接，为 Codex 追加受管规则，保留已有个人规则。AGY 由 core-stack 的规则接入。宿主已加载的会话可能需要新开会话。旧版私有 catalog_retry.py 如存在仅在原机器保留。
+- 备份保留在 `~/.codex/work-skills/backups`。变更按事务逆序回滚，保留回退前文件。遇到中断先用安装记录里的 backup-id 预览恢复。若个人文件已经改变，先人工核实。切换运行时不覆盖 `~/.codex/rsi-state`、知识库配置和历史记录。
+- 回放测试使用独立 --state，保留输入摘要、构建、样本分组与可复核报告。运行 `python -B -m unittest discover -s scripts` 检查包装、部署及证据交接。
 
 ## 按需开关插件（Antigravity）
 
@@ -234,7 +243,7 @@ agy plugin enable sec-audit-kit
 
 1. **按域归档，避免巨型单插件**：高频日常工具与低频专项工具分离，低频插件在 `plugin.json` 中声明 `"disabled": true`。
 2. **公有仓库脱敏红线**：禁止提交任何内网 IP、企业域名、个人邮箱/账号、平台 Token、密码及未公开漏洞细节；所有环境参数统一通过环境变量或 CLI 入参注入。
-3. **单一真相源**：所有技能仅在本仓库维护，各端一律通过 `scripts/install.sh` 软链挂载。
+3. **单一真相源**　从同一受信版本生成发行包，部署后核对构建摘要与链接。
 
 ## License
 
