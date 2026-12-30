@@ -250,6 +250,9 @@ def derive(rows,mode,only):
     for row in rows:
         linked,stats=prior_knowledge(row)
         lessons,actions,pending=event_items(row,only)
+        if row.get('replay') and not all(row['replay']['checks'].values()):
+            pending.append(dict(task=row['task'],channel=only,reason='复验保护条件失败，保留原始证据并暂停推广'))
+            lessons,actions=[],[]
         knowledge.extend(linked+lessons)
         if only!='knowledge':
             skills.extend(actions+report_signals(row))
@@ -272,7 +275,7 @@ def derive(rows,mode,only):
         candidate['category']={'fix':'fix','optimization':'optimization','method':'method',
                                'gap':'pending','conflict':'conflict'}[candidate['kind']]
         candidate['review_state']='conflict' if candidate['kind']=='conflict' else 'pending'
-    return dict(schema='learn-proposals/0.5',mode='propose_only',scope=mode,only=only,
+    return dict(schema='learn-proposals/0.6',mode='propose_only',scope=mode,only=only,
                 tasks=tasks,knowledge=knowledge,skills=skills[:3],deferred=skills[3:],held=held,
                 counts=dict(knowledge=len(knowledge),linked=sum(x['disposition']=='linked' for x in knowledge),
                             skills=min(3,len(skills)),deferred=max(0,len(skills)-3),held=len(held)))

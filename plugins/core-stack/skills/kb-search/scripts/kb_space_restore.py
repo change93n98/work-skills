@@ -42,7 +42,7 @@ def extension(data):
     return '.bin'
 
 
-def article(p,xml,by_token,children,seq):
+def article(p,xml,by_token,children,seq,document_nodes=None):
     def link(t):
         return '<a href="../'+t+'/index.html">'+esc(by_token[t]['title'])+'</a>'
     assets={(a['kind'],a['token']):a for a in p['assets']}
@@ -62,6 +62,9 @@ def article(p,xml,by_token,children,seq):
         if n.tag in ('img','sheet','source'):return media(n.tag,token)
         if n.tag=='file' and ('source',token) in assets:return media('source',token)
         if n.tag in ('br','hr'):return '<'+n.tag+'>'
+        if n.tag=='cite' and n.get('type')=='doc':
+            target=(document_nodes or {}).get(n.get('doc-id'))
+            return link(target) if target else esc(n.get('title',''))
         value=esc(n.text or '')+''.join(show(x)+esc(x.tail or '') for x in n)
         if n.tag=='a':
             url=urlsplit(n.get('href') or '')
@@ -85,7 +88,10 @@ def article(p,xml,by_token,children,seq):
         t=by_token[t]['parent']
     nav='<a href="../../index.html">目录</a>'+''.join(' / '+u for u in reversed(parents))
     sub=''.join('<li>'+link(n)+'</li>' for n in children[p['node']])
-    content=show(ET.fromstring('<r>'+xml+'</r>')) if xml else media('file',p['node'])
+    if p['kind']=='shortcut':
+        content='<p>快捷入口 · '+link(p['target'])+'</p>'
+    else:
+        content=show(ET.fromstring('<r>'+xml+'</r>')) if xml else media('file',p['node'])
     return (HTML.format(esc(p['title']))+'<nav>'+nav+'</nav><h1>'+esc(p['title'])+
             '</h1><small>离线副本 · 版本 '+str(seq)+' · 修订 '+p['revision']+'</small>'+
             ('<ul>'+sub+'</ul>' if sub else '')+content+'</main></html>')
@@ -113,6 +119,7 @@ def restore(v,output,selector=None,originals=False):
         assets.mkdir()
         by_hash={}
         children=collections.defaultdict(list)
+        document_nodes={p['obj']:k for k,p in tree.items() if p['kind']=='docx'}
         for token,p in tree.items():
             children[p['parent']].append(token)
             require(not re.fullmatch('CON|NUL|AUX|PRN|LPT[0-9]|COM[0-9]',token,re.I),'unsafe node name')
@@ -141,7 +148,7 @@ def restore(v,output,selector=None,originals=False):
                 if p.get('manual') or p.get('version'):
                     sections.append(dict(urls=[p['url']],manual=p.get('manual',''),version=p.get('version','')))
             (path/'page.json').write_bytes(encode(p))
-            (path/'index.html').write_text(article(p,xml,tree,children,result['seq']),encoding='utf8')
+            (path/'index.html').write_text(article(p,xml,tree,children,result['seq'],document_nodes),encoding='utf8')
             locator[p['url']]=p
         def entries(t):
             items=[]

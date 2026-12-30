@@ -8,7 +8,7 @@ TOOLS=Path(__file__).resolve().parents[1]/'plugins/core-stack/skills/rsi/scripts
 STAGES={'learn':str(TOOLS.parent.parent/'learn/scripts/learn.py'),
         'knowledge':str(Path(__file__).resolve().with_name('knowledge.py')),
         'review':'rsi.py','trial':'trial.py','release':'release.py',
-        'policy':'policy.py','utility':'utility.py','reduce':'reduction.py'}
+        'policy':'policy.py','utility':'utility.py','reduce':'reduction.py','portfolio':'portfolio.py'}
 
 
 def main(args):

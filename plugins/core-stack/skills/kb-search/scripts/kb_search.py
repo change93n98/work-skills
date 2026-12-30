@@ -463,7 +463,7 @@ def feishu(src, q, limit, verify, prefer="", version=None):
                 pages=page, candidates=len(seen), more=more or len(ranked) > limit, hits=ranked[:limit])
 
 
-def search(sources, q, selected, limit=3, verify=1, version=None, prefer=""):
+def search(sources, q, selected, limit=3, verify=1, version=None, prefer="", related=0):
     if (not isinstance(sources, dict) or not sources or {"all", "local"} & sources.keys()
             or not all(isinstance(v, dict) for v in sources.values())):
         raise SearchError("invalid_sources")
@@ -496,6 +496,12 @@ def search(sources, q, selected, limit=3, verify=1, version=None, prefer=""):
             result = dict(status="error", error=str(exc), hits=[])
         except (OSError, AttributeError, TypeError, ValueError, KeyError, sqlite3.Error):
             result = dict(status="error", error="invalid_source_or_response", hits=[])
+        if related and 1<=related<=10:
+            try:
+                import kb_related
+                kb_related.enrich(src,result,related,version)
+            except (ValueError,OSError,KeyError,TypeError,ImportError,sqlite3.Error,kb_catalog.ET.ParseError):
+                result.setdefault('warnings',[]).append('relations_unavailable')
         results[name] = result
     report = {"schema": "kb-search/1.1", "query": q, "sources": results}
     if version:
@@ -528,6 +534,8 @@ def render(report):
             if hit.get("url"):
                 print("  ", hit["url"])
             print("  ", hit["excerpt"])
+            for other in hit.get("related",[]):
+                print("   Related:",other["title"],other["url"])
 
 
 def main():
@@ -546,6 +554,8 @@ def main():
     p.add_argument("--review-task", default=os.environ.get("KB_REVIEW_TASK"),
                    help="associate a non-sensitive knowledge need with this local review ID")
     p.add_argument("--no-review", action="store_true", help="skip knowledge review for this query")
+    p.add_argument("--related", type=int, choices=range(1,11), default=0,
+                   help="offer up to N in-scope reading hints per verified hit")
     a = p.parse_args()
     try:
         if a.offline:
@@ -565,7 +575,7 @@ def main():
             p.error("query must contain 1-256 characters")
         if len(a.prefer) > 128:
             p.error("preference too long")
-        report = search(sources, q, a.source or config.get("default_sources") or ["local"], a.limit, a.verify, a.version, a.prefer)
+        report = search(sources, q, a.source or config.get("default_sources") or ["local"], a.limit, a.verify, a.version, a.prefer, a.related)
     except SearchError as exc:
         p.error(str(exc))
     except (OSError, KeyError, ValueError, TypeError, AttributeError):

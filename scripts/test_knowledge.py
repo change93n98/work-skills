@@ -22,6 +22,17 @@ class ReviewTests(unittest.TestCase):
     def stage(self,events):
         return k.kr.stage(self.state,self.a,events)
 
+    def test_suggest_links_only_for_matching_space_without_requests(self):
+        site='https://garden.feishu.cn/wiki/'
+        node=dict(url=site+'Soil',label='Soil',role='topic',terms=['TrainCode'],topics=[],state='reference')
+        profile=dict(schema='learn-map/1',space_id='42',nodes={'soil':node})
+        config=dict(sources={'wiki':dict(space_backup=dict(space_id='42',alias='garden',enabled=True,site=site))})
+        rows=[dict(topic='TrainCode',kind='gap',sources=[s]) for s in ['garden','plants','other']]
+        with patch.object(k.kb,'call_lark',side_effect=AssertionError):
+            k.subject_hints(rows,config,profile)
+        self.assertEqual(rows[0]['relations']['status'],'review_only')
+        self.assertFalse(any('relations' in row for row in rows[1:]))
+
     def write(self,name,text,version='1'):
         body='---\nmanual: Transit\nversion: '+version+'\n---\n'+text+'\n'
         (self.root/'manuals'/name).write_text(body,encoding='utf8')

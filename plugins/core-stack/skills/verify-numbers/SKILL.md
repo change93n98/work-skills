@@ -31,6 +31,7 @@ If any column differs unintentionally, fix the parity gap before measuring—or 
 1. Confirm the measurement actually executes the intended code path (not a fallback, cached shortcut, mock, or silent error).
 2. Confirm correctness/output parity alongside speed—fast wrong answers do not count.
 3. Prefer multiple repeated runs (record run count, median/mean, and spread/range) over a single noisy sample.
+4. For paired summaries with a guard metric, run [the group check](references/paired.md). Keep cache regimes and workload keys separate. Investigate rows where the primary metric improves while the guard worsens.
 
 ## 3. Explain the Number
 

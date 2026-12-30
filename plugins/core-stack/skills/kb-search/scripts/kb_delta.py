@@ -133,6 +133,16 @@ def fetch(src, url, space):
         info=kb.call_lark(src,"wiki","+node-get","--node-token",address,"--space-id",space)
         return info.get("node",info)
     n=get_node(url)
+    if n.get('node_type')=='shortcut' and src.get('space_backup',{}).get('enabled'):
+        import kb_space
+        origin=kb_space.binding(src)
+        if not url.startswith(origin['site']) or origin['space_id']!=space or n.get('node_token')!=url.rsplit('/',1)[1]:
+            raise ValueError("unconfirmed shortcut")
+        # The compact response can omit origin_space_id. Recheck the native record.
+        row=kb_space.node_at(src,n['node_token'])
+        if row['kind']!='shortcut' or row['url']!=url or row['obj']!=n.get('obj_token'):
+            raise ValueError('shortcut changed')
+        return dict(url=url,space_id=space,parent=row['parent'],kind='shortcut',revision=0)
     if ((src.get('snapshots',{}).get('enabled') or src.get('space_backup',{}).get('enabled')) and n.get('obj_type')=='file'
             and n.get('node_type')=='origin' and str(n.get('space_id'))==space
             and n.get('node_token')==url.rsplit('/',1)[1]):
@@ -155,6 +165,11 @@ def fetch(src, url, space):
 
 
 def apply_live(src,item):
+    if item.get('kind')=='shortcut':
+        import kb_space
+        with closing(connect(src['catalog'])) as db,db:
+            kb_space.enqueue(db,src,item)
+        return dict(inserted=0,updated=0,stale=0,unchanged=1)
     if item.get('kind')!='file':
         return apply([item],src['catalog'],[t['id'] for t in src['spaces']],source=src)
     import kb_snapshot

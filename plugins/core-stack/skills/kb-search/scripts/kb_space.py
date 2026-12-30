@@ -58,14 +58,22 @@ def call(src,*args,**kw):
 
 def record(origin,n):
     sid,site=origin['space_id'],origin['site']
-    require(str(n['space_id'])==sid and n['node_type']=='origin' and n['obj_type'] in ('docx','file'),
+    shortcut=n['node_type']=='shortcut'
+    require(str(n['space_id'])==sid and n['node_type'] in ('origin','shortcut') and n['obj_type'] in ('docx','file'),
             'unhandled or external Wiki node')
     token=n['node_token']
     parent=n.get('parent_node_token') or ''
     require(NODE.fullmatch(token) and NODE.fullmatch(n['obj_token']) and
             (not parent or NODE.fullmatch(parent)) and isinstance(n['title'],str),'invalid node')
-    return dict(url=site+token,space_id=sid,parent=parent,node=token,kind=n['obj_type'],
-                title=n['title'],obj=n['obj_token'],edit=str(n.get('obj_edit_time') or ''))
+    item=dict(url=site+token,space_id=sid,parent=parent,node=token,kind=n['obj_type'],
+              title=n['title'],obj=n['obj_token'],edit=str(n.get('obj_edit_time') or ''))
+    if shortcut:
+        target=n.get('origin_node_token') or ''
+        require(n['obj_type']=='docx' and str(n.get('origin_space_id'))==sid
+                and NODE.fullmatch(target) and target!=token and not n.get('has_child'),
+                'unsupported or external shortcut')
+        item.update(kind='shortcut',target=target)
+    return item
 
 
 def children(src,parent):
@@ -292,16 +300,35 @@ def inventory(v,release):
     require(data['origin']==release['origin'] and data['seq']==release['seq']
             and data['parent']==release['parent'] and release['state']==fingerprint(data['pages']),
             'manifest binding mismatch')
-    validate_tree(data['origin'],data['pages'])
-    return data['pages']
+    # Keep the authenticated original-page layout readable by previous clients.
+    # The full compressed manifest (including shortcuts) is bound to release['tip'].
+    links=data.get('shortcuts',{})
+    require(isinstance(links,dict) and not links.keys() & data['pages'].keys()
+            and all(x['kind']=='shortcut' for x in links.values()),'bad shortcut inventory')
+    pages={**data['pages'],**links}
+    validate_tree(data['origin'],pages)
+    return pages
+
+
+def shortcut_target(records,row):
+    # Never fetch a target found in untrusted content or leave the approved space.
+    target=records.get(row.get('target'))
+    require(target and target['kind']=='docx' and target['obj']==row['obj']
+            and target['space_id']==row['space_id'] and not row['assets']
+            and 'xml_sha' not in row,'missing or inconsistent shortcut target')
+    return target
 
 
 def validate_tree(origin,records):
     require(bool(records),'empty inventory')
     for token,row in records.items():
         require(NODE.fullmatch(token) and row['node']==token and row['url']==origin['site']+token
-                and row['space_id']==origin['space_id'] and row['kind'] in ('docx','file')
+                and row['space_id']==origin['space_id'] and row['kind'] in ('docx','file','shortcut')
                 and NODE.fullmatch(row['obj']) and str(row['revision']).isdigit(),'invalid page')
+        if row['kind']=='shortcut':
+            require(shortcut_target(records,row)['revision']==row['revision'],'stale shortcut')
+        require(not row['parent'] or records.get(row['parent'],{}).get('kind')!='shortcut',
+                'unexpected shortcut children')
         seen=set()
         while token:
             require(token not in seen and token in records,'orphan or cyclic ancestry')
@@ -433,6 +460,7 @@ def verify(v,release,deep=True):
                                for a in page['assets']],'resource mapping mismatch')
     counts=collections.Counter(x['kind'] for p in pages.values() for x in p['assets'])
     return dict(seq=release['seq'],pages=len(pages),documents=sum(p['kind']=='docx' for p in pages.values()),
+                shortcuts=sum(p['kind']=='shortcut' for p in pages.values()),
                 folders=sum(not p['parent'] for p in pages.values()),resources=dict(counts),
                 distinct_objects=len(objects),bytes=sum(objects.values()),state=release['state'])
 
@@ -446,7 +474,10 @@ def publish(src,v,previous,old,records):
         return dict(seq=previous['seq'],changed=0,removed=0,new_objects=0,new_bytes=0)
     seq=previous['seq']+1 if previous else 1
     parent=previous['tip'] if previous else None
-    data=dict(origin=origin,seq=seq,parent=parent,pages=records,layout=layout(src))
+    pages={k:p for k,p in records.items() if p['kind']!='shortcut'}
+    data=dict(origin=origin,seq=seq,parent=parent,pages=pages,layout=layout(src))
+    if len(pages)!=len(records):
+        data['shortcuts']={k:p for k,p in records.items() if p['kind']=='shortcut'}
     raw=zlib.compress(encode(data),3)
     tip=checksum(raw)
     v.put(tip,lambda:raw)
@@ -454,7 +485,7 @@ def publish(src,v,previous,old,records):
     objects[tip]=len(raw)
     record=dict(schema='knowledge-vault/1',origin=origin,seq=seq,tip=tip,parent=parent,
                 created=now(),stored=now(),changed=len(diff),retired=len(removed),
-                state=fingerprint(records),objects=objects)
+                state=fingerprint(pages),objects=objects)
     new={h:n for h,n in objects.items() if h not in (previous or {}).get('objects',{})}
     for h,size in new.items():
         require(len(v.get(h))==size,'failed readback')
@@ -541,6 +572,9 @@ def commit_space(src,v,previous,old,jobs,whole,scan=None,audit=False):
     selected=[]
     for token,item in found.items():
         prev=old.get(token)
+        if item['kind']=='shortcut':
+            records[token]=dict(item,revision='0',assets=[])
+            continue
         dirty=not prev or not item['edit'] or any(prev[k]!=val for k,val in item.items())
         embedded=audit and prev and any(a['kind'] in ('sheet','whiteboard') for a in prev['assets'])
         if dirty or token in jobs or embedded:
@@ -558,6 +592,12 @@ def commit_space(src,v,previous,old,jobs,whole,scan=None,audit=False):
     with ThreadPoolExecutor(workers) as pool:
         for row in pool.map(prepare,selected):
             records[row['node']]=row
+    # Bind aliases only to independently inventoried originals, including on a target-only edit.
+    for token,row in records.items():
+        if row['kind']=='shortcut':
+            row['revision']=shortcut_target(records,row)['revision']
+            if token in jobs:
+                require(int(row['revision'])>=jobs[token][0],'source revision not visible yet')
     bind_labels(src,records)
     if whole and records!=old:
         require(discover(src)==found,'tree changed; retry with checkpoints')

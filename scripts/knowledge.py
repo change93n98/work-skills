@@ -155,6 +155,24 @@ def proposal(row):
                 test='在同一版本中分别检查两种条件；确认原词能检索到适用边界和相反案例。')
 
 
+def subject_hints(issues,config,profile):
+    """Local navigation only. Never widen a root-scoped query or transmit its terms."""
+    import learn_map
+    nodes=learn_map.validate(profile)
+    for src in config['sources'].values():
+        backup=src.get('space_backup',{})
+        alias=backup.get('alias')
+        if not (alias and backup.get('enabled') and str(backup.get('space_id'))==profile['space_id']
+                and all(v['url'].startswith(backup.get('site') or 'invalid') for v in nodes.values())):
+            continue
+        for item in issues:
+            if list(item['sources'])!=[alias]:
+                continue
+            plan=learn_map.suggestions(nodes,dict(title=item['topic'],basis='',kind=item['kind']))
+            if plan['topics']:
+                item['relations']=plan
+
+
 def export(task,issues,stats,outcome,dest):
     findings=[];lines=['# 知识库更新提案','',f'任务 {task} · {outcome} · 仅待人工复核，未写入知识库。','']
     for n,row in enumerate(issues,1):
@@ -163,6 +181,10 @@ def export(task,issues,stats,outcome,dest):
         findings.append(dict(id=row['id'],subject=row['topic'],check='knowledge_'+row['kind'],
                              scope=dict(sources=row['sources'],key=row['scope'],version=row['version_filter']),evidence=facts+row['origins']))
         lines.extend([f"## {n}. {p['title']}",'',p['basis'],'',p['action'],'',p['test'],''])
+        if row.get('relations'):
+            import learn_map
+            from learn import escape
+            lines.extend(learn_map.render(row['relations'],escape)+[''])
         if any(o.get('related') for o in row['origins']):lines.append('- 来自关联资料检查，不能作为执行结果的直接结论。')
         if row['version_filter']:lines.append('- 检索版本　'+row['version_filter'])
         for ref in row['refs']:
@@ -212,6 +234,13 @@ def finish(state,task,outcome):
                    for event in events for alias,item in event.get('backups',{}).items()}
         if snapshots:result['offline_evidence']=list(snapshots.values())
         if issues:
+            profile=CONFIG.parent/'learn-map.json'
+            if state.resolve()==kr.STATE.resolve() and profile.is_file():
+                try:
+                    import learn_map
+                    subject_hints(issues,load(kb.CONFIG),learn_map.load(profile))
+                except (KeyError,TypeError,ValueError,OSError,AttributeError):
+                    result['map_status']='unavailable'
             dest=state/'reviews'/task
             dest.mkdir(parents=True,exist_ok=True)
             for row in issues:

@@ -38,7 +38,7 @@ def checked_bundle(folder):
     require(manifest.get("schema")=="learn-bundle/0.1" and
             rsi.digest(content.read_bytes())==manifest['files']['proposals.json'],'bundle changed')
     data=rsi.read(content)
-    require(data.get('mode')=='propose_only' and data['schema'] in ('learn-proposals/0.1','learn-proposals/0.2','learn-proposals/0.3','learn-proposals/0.4','learn-proposals/0.5')
+    require(data.get('mode')=='propose_only' and data['schema'] in ('learn-proposals/0.1','learn-proposals/0.2','learn-proposals/0.3','learn-proposals/0.4','learn-proposals/0.5','learn-proposals/0.6')
             and rsi.fingerprint(data)==manifest['fingerprint'],'invalid review bundle')
     return data
 
@@ -89,6 +89,7 @@ def plan(data,uid,routing,status,basis,draft=None,previous=None):
     rows=[r for r in data['knowledge'] if r['id']==uid]
     require(len(rows)==1,'select one unambiguous knowledge item')
     row=rows[0]
+    require(not row.get('controlled_only'),'controlled sample requires independent confirmation')
     category=ROUTES[row['kind']]
     route=category
     if status in ('resolved','retired'):
@@ -101,15 +102,28 @@ def plan(data,uid,routing,status,basis,draft=None,previous=None):
     parent=routing['parents'][route]
     require(catalog.valid_url(parent),'invalid archive folder')
     xml=draft or default_xml(row)
+    targets={}
+    proposal=row.get('relations',{})
+    if status=='verified' and proposal.get('status')=='proposed':
+        require(data['map']['space_id']==str(routing['space_id']),'subject map space changed')
+        targets={x['key']:x['url'] for x in proposal['topics']}
+        if targets and not draft:
+            refs=' · '.join('<a href="'+escape(t['url'],quote=True)+'">'+escape(t['label'])+'</a>'
+                            for t in proposal['topics'])
+            xml+='<p><b>相关专题</b>　'+refs+'</p>'
     title,root=xml_info(xml)
     links=[a.get('href') for a in root.iter('a')]
     require(all(urlsplit(l).hostname==urlsplit(parent).hostname for l in links),'foreign citation')
     if previous:
         require(previous in links,'link to previous evidence is missing')
-    return dict(schema=TAG,source=routing['source'],space_id=str(routing['space_id']),
+    request=dict(schema=TAG,source=routing['source'],space_id=str(routing['space_id']),
         parent=parent,route=route,item=uid,status=status,title=title,body=xml,
         category=category,basis=phrase(basis),previous=previous,bundle=rsi.fingerprint(data),
         title_key=catalog.digest(catalog.normalize(row['title'])).hex())
+    included={k:url for k,url in targets.items() if url in links}
+    if included:
+        request['subjects']=dict(targets=included,map_sha=data['map']['fingerprint'])
+    return request
 
 
 def normalized_xml(root):
@@ -360,6 +374,9 @@ def main(argv):
             api=Wiki(src,sid)
             if args.mode=='publish':
                 result=archive(request,args.pin,rules,api,args.journal)
+                if request.get('subjects'):
+                    result['backlinks']=dict(status='review_required',targets=request['subjects']['targets'],
+                                             next='learn links plan --from-archive')
             else:
                 data=checked_bundle(args.bundle)
                 require(rsi.fingerprint(request)==args.pin and rsi.fingerprint(data)==request['bundle']

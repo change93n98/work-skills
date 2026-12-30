@@ -1,4 +1,4 @@
-# Work Skills v0.3
+# Work Skills v0.4
 
 工作技能由 5 个插件组成。Windows、WSL 的 Codex 与 AGY 可以安装同一份经过核验的发行包。技能输入和产物保持各自格式，任务收尾通过 [统一证据协议](plugins/core-stack/skills/rsi/references/results.md) 进入本机 RSI。查库、实际采纳、效果验证和发布是不同步骤。
 
@@ -16,7 +16,9 @@
 
 已有 trace 可直接用 `llm-prof`。需要手册或历史依据时由 `kb-search` 查证。复验后用 `/learn task` 提炼知识和可重复的执行步骤，分别审核。完整用法见 [AI Infra 工具与离线检查](plugins/gpu-infer-kit/README.md)。
 
-## Learn V0.5 · 从任务中学习
+## Learn V0.6 · 从任务中学习
+
+在本机配置[专题映射与双向引用](plugins/core-stack/skills/learn/references/topics.md)，可以给实战草案附上相关专题、案例、手册和已知冲突。审核通过后，案例归档和专题追加分别执行。已接入的整库备份保留同空间快捷入口，离线恢复只索引原页。检索时可用 `--related 5` 查看引用线索。
 
 使用 [`/learn`](plugins/core-stack/skills/learn/SKILL.md) 提炼当前可见会话的经验，或用 `/learn task 任务编号或描述` 限定一项。知识草案与技能建议只在本机待审，技能建议按生产者进入独立 RSI 复核包。使用 `python scripts/rsi.py learn --help` 查看[命令行与事实输入](plugins/core-stack/skills/learn/references/input.md)。
 
@@ -30,7 +32,9 @@ python scripts/rsi.py learn archive status
 
 [跨任务反馈](plugins/core-stack/skills/learn/references/impact.md)分别跟踪资料检索、实际复用、后续效果和技能改进。用 `python scripts/rsi.py learn impact report` 查看结果。任务收尾只关联已核实的引用，用户和 Agent 需要根据真实产物确认应用及效果。历史重放、独立实战和模拟测试分开统计，回归证据在下一轮复核中单独提示。
 
-## RSI 1.1 · 跨技能改进
+## RSI 1.2 · 跨技能改进
+
+用[多技能验收](plugins/core-stack/skills/rsi/references/portfolio.md)检查每个生产者的样本、产物和回归条件。通用变更可显式指定涉及的技能与最低覆盖数。重复样本、受控样例和未验证的回执不增加独立历史样本数。多组性能结果可用[配对检查](plugins/core-stack/skills/verify-numbers/references/paired.md)核对主指标与保护项。
 
 用 [精简审计](plugins/core-stack/skills/rsi/references/reduce.md) 区分重复段落、可复用实现、知识资料和可执行检查。在仓库根目录运行 `python -B scripts/rsi.py reduce --out ../skill-audit-01`，输出目录必须是仓库外的新目录。只读检查不会改动被审技能。
 

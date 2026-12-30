@@ -1,4 +1,4 @@
-"""Learn 0.5. Local, review-only proposals for a session or one exact task."""
+"""Learn 0.6. Local proposals for a session or one exact task."""
 from pathlib import Path
 import argparse
 import json
@@ -11,6 +11,7 @@ from collections import defaultdict
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from learn_input import rsi, require, select, SKILLS
 from derive import derive
+import learn_checks
 
 
 def encode(data):
@@ -24,7 +25,7 @@ def escape(text):
 def render(result):
     counts=result['counts']
     title="指定任务" if result['scope']=='task' else "整次会话"
-    lines=[f"# Learn V0.5 · {title}", "",
+    lines=[f"# Learn V0.6 · {title}", "",
            f"共 {len(result['tasks'])} 个任务，知识记录 {counts['knowledge']} 条（关联既有记录 {counts['linked']} 条），新增技能建议 {counts['skills']} 条。本次复盘只生成本机报告。",""]
     for t in result['tasks']:
         state={'passed':'完成','blocked':'受阻','failed':'失败'}[t['status']]
@@ -45,6 +46,8 @@ def render(result):
         for i,p in enumerate(result[group],1):
             kind="已有待审项" if p['disposition']=='linked' else "新草案"
             if group=='knowledge':
+                if p.get('controlled_only'):
+                    kind='受控样例 · 仍需独立验证'
                 if p.get('archive'):
                     state=p['archive']['status']
                     kind='已归档 · '+{'verified':'已验证','pending':'待验证','conflict':'待核实冲突',
@@ -63,6 +66,9 @@ def render(result):
             for field,caption in (('basis','依据'),('target','位置'),('action','建议'),('test','验证'),('limit','边界')):
                 lines.append(f"- **{caption}**　{escape(p[field])}")
             lines+=["- **追溯**　"+' · '.join(escape(e) for e in p['evidence']),""]
+            if p.get('relations'):
+                import learn_map
+                lines+=learn_map.render(p['relations'],escape)+['']
             for observation in p.get('other_observations',[]):
                 lines.append(f"- {observation['task']}　{escape(observation['basis'])}　{escape(observation['limit'])}")
     if result.get('adopted'):
@@ -90,6 +96,7 @@ def render(result):
             lines.append('历史重放可验证流程行为，实际任务的效果仍需独立观察。')
         if impact['adoptions'] and not impact['changes']:
             lines.append('已关联版本使用记录，尚无匹配的对照测量，不能根据执行成功推断改进有效。')
+    lines+=learn_checks.render(result)
     if result['held']:
         lines+=["","## 证据不足",""]
         lines.extend(f"- {p['task']} · {escape(p.get('topic','执行信号'))} · {p['reason']}" for p in result['held'])
@@ -145,6 +152,8 @@ def save(result,state,directory):
         staging=Path(tmp)/"output"
         staging.mkdir(mode=0o700)
         files={"proposals.json":encode(result),"proposals.md":render(result)}
+        for skill,plan in result.get('regressions',{}).items():
+            files['regressions/'+skill+'.json']=encode(plan)
         files.update(review_files(result,staging,dest))
         files['manifest.json']=encode(dict(schema="learn-bundle/0.1",fingerprint=digest,
                                             files={name:rsi.digest(data) for name,data in files.items()}))
@@ -154,6 +163,7 @@ def save(result,state,directory):
                     "existing output differs; select a new directory")
             return dest,True
         for name,data in files.items():
+            (staging/name).parent.mkdir(mode=0o700,parents=True,exist_ok=True)
             (staging/name).write_bytes(data)
         staging.rename(dest)
     return dest,False
@@ -165,6 +175,12 @@ def main(argv=None):
     if argv and argv[0]=='impact':
         import learn_impact
         return learn_impact.main(argv[1:])
+    if argv and argv[0]=='links':
+        import learn_links, kb_search
+        try:
+            return learn_links.main(argv[1:])
+        except kb_search.SearchError as exc:
+            sys.exit('Link provider unavailable: '+str(exc))
     if argv and argv[0]=='backup':
         import kb_space,kb_search
         try:
@@ -180,7 +196,7 @@ def main(argv=None):
             return learn_archive.main(argv[1:])
         except kb_search.SearchError as exc:
             sys.exit("Archive provider unavailable: "+str(exc))
-    parser=argparse.ArgumentParser(description=__doc__,epilog="Cross-task evidence: impact --help. Other subcommands: archive, backup, feedback.")
+    parser=argparse.ArgumentParser(description=__doc__,epilog="Other subcommands: links, impact, archive, backup, feedback.")
     parser.add_argument("mode",choices=("session","task"),nargs="?",default="session")
     parser.add_argument("id",nargs="?")
     parser.add_argument("--input",metavar="JSON",help="learn-session/0.1 file or - for stdin")
@@ -188,11 +204,17 @@ def main(argv=None):
     parser.add_argument("--include",action="append",default=[],metavar="ID",help="session task ID, repeatable")
     parser.add_argument("--findings",action="append",default=[],metavar="ID=FILE")
     parser.add_argument("--review",action="append",default=[],metavar="ID=FILE")
+    for name in ('sample','artifact','checks'):
+        parser.add_argument('--'+name,action='append',default=[],metavar='ID=FILE')
     parser.add_argument("--only",choices=("knowledge","skill","both"),default="both")
     parser.add_argument("--state",type=Path,default=Path.home()/'.codex/rsi-state')
     parser.add_argument("--out",type=Path,help="new private directory or previous identical result")
+    group=parser.add_mutually_exclusive_group()
+    group.add_argument("--map",type=Path,help="private subject and reference vocabulary")
+    group.add_argument("--no-map",action="store_true",help="skip local topic suggestions")
     args=parser.parse_args(argv)
     rows=select(args)
+    learn_checks.bind(rows,args)
     result=learn_feedback.annotate(derive(rows,args.mode,args.only),args.state)
     import learn_impact
     linked=[t['task'] for t in rows if t['source']=='ledger']
@@ -205,6 +227,14 @@ def main(argv=None):
         if any(history[k] for k in ('knowledge','changes','adoptions')):
             result['impact']=history
     learn_impact.recheck(result)
+    checks=learn_checks.attach(result,rows)
+    if checks:
+        result['regressions']=checks
+    if args.only!='skill' and not args.no_map:
+        import learn_map
+        if args.map or (args.state.resolve()==(Path.home()/'.codex/rsi-state').resolve()
+                        and learn_map.DEFAULT.is_file()):
+            learn_map.attach(result,learn_map.load(args.map or learn_map.DEFAULT))
     folder,reused=save(result,args.state,args.out)
     print(json.dumps(dict(scope=args.mode,mode=result["mode"],tasks=len(result['tasks']),
             counts=result["counts"],reused=reused,report=str(folder/'proposals.md')),ensure_ascii=False))
