@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import subprocess
 import sys
 from unittest.mock import patch
 import unittest
@@ -19,6 +20,42 @@ def row(k,scope='group',space='1'):
 
 
 class Neighbors(unittest.TestCase):
+    def test_cold_isolated_interpreter_bootstraps_vault_first(self):
+        # Simulate isolation even on hosts with a system-wide package. Read
+        # one actual relation from an in-memory inventory, without network.
+        probe="""
+import sys
+sys.path.insert(0,sys.argv[1])
+class Isolated:
+    def find_spec(self,name,*args):
+        if name=='cryptography' and 'kb_vault' not in sys.modules:
+            raise ModuleNotFoundError('not initialized by the vault')
+sys.meta_path.insert(0,Isolated())
+import kb_related
+host='https://example.feishu.cn/wiki/'
+pages={host+k:dict(url=host+k,space_id='42',kind='docx',title=k,revision='2') for k in 'ab'}
+kb_related.inventory=lambda *_:(pages,lambda row:'<a href="'+host+'b">next</a>','version')
+hit=dict(url=host+'a',snapshot='version',revision='2')
+kb_related.enrich(dict(type='feishu',space_backup=dict(enabled=True)),
+                  dict(status='ok',mode='backup',hits=[hit]),1)
+assert hit['related'][0]['url']==host+'b'
+"""
+        subprocess.run([sys.executable,'-I','-B','-c',probe,str(scripts)],check=True)
+
+    def test_authentication_failure_does_not_bypass_the_vault(self):
+        from kb_backup_index import InvalidTag
+        src=dict(type='feishu',space_backup=dict(enabled=True))
+        hit=dict(url=HOST+'a',match='body',revision='2')
+        report=dict(status='ok',mode='cloud',hits=[hit])
+        with patch.object(graph,'inventory',return_value=(self.pages,lambda row: self.fail_read(InvalidTag),'tip')):
+            with self.assertRaisesRegex(ValueError,'invalid backup'):
+                graph.enrich(src,report,3)
+        self.assertNotIn('related',hit)
+
+    @staticmethod
+    def fail_read(error):
+        raise error()
+
     def setUp(self):
         self.src=row('a')
         self.pages={p['url']:p for p in [self.src,row('b'),row('c'),row('d','elsewhere'),row('e',space='2')]}

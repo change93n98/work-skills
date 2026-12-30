@@ -63,19 +63,24 @@ def inventory(src,report):
 
 
 def enrich(src,report,limit,version=None):
-    import kb_search as kb
     if (not report.get('hits') or report.get('status')!='ok'
             or (src['type']!='snapshot' and not src.get('space_backup',{}).get('enabled'))):
         return
-    offline=src['type']=='snapshot' or report.get('mode')=='backup'
     if src['type']=='snapshot':
-        pages,xml,tip=inventory(src,report)
-    else:
-        from cryptography.exceptions import InvalidTag
-        try:
-            pages,xml,tip=inventory(src,report)
-        except InvalidTag as exc:
-            raise ValueError('invalid backup') from exc
+        return _enrich(src,report,limit,version)
+    # The backup reader loads the operator-managed dependency directory under
+    # isolated Python. Do not assume another query has already initialized it.
+    from kb_backup_index import InvalidTag
+    try:
+        return _enrich(src,report,limit,version)
+    except InvalidTag as exc:
+        raise ValueError('invalid backup') from exc
+
+
+def _enrich(src,report,limit,version):
+    import kb_search as kb
+    offline=src['type']=='snapshot' or report.get('mode')=='backup'
+    pages,xml,tip=inventory(src,report)
     scope=src.get('root_alias')
     for hit in report['hits']:
         row=pages.get(hit.get('url'))

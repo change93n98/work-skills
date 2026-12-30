@@ -1,4 +1,6 @@
-# Work Skills v0.4
+# Work Skills v0.4.1
+
+修复隔离 Python 首次查询没有加载整库备份依赖时缺少关联提示的问题。直接启动检索即可使用 `--related`，无需先运行备份命令。
 
 工作技能由 5 个插件组成。Windows、WSL 的 Codex 与 AGY 可以安装同一份经过核验的发行包。技能输入和产物保持各自格式，任务收尾通过 [统一证据协议](plugins/core-stack/skills/rsi/references/results.md) 进入本机 RSI。查库、实际采纳、效果验证和发布是不同步骤。
 

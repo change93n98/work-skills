@@ -1,7 +1,7 @@
 {
   "name": "core-stack",
   "displayName": "Core Engineering Stack",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Universal engineering workflows with guardrails, change-mode, verify-numbers, interrogate, handoff, retro, session learning and evidence-linked cross-task feedback, reviewed archiving, encrypted whole-space backup and offline restoration, read-only search and cross-skill RSI with local feedback, isolated trials and reversible releases.",
   "repository": "https://github.com/change93n98/work-skills"
 }
