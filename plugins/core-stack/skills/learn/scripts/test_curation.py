@@ -1,4 +1,6 @@
 import sqlite3
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from contextlib import closing
@@ -44,6 +46,12 @@ def run(items,cases=None,known=None,config=None):
 
 
 class Curation(TestCase):
+    def test_cold_import_without_prior_query_or_cli(self):
+        probe=("import sys;sys.path.insert(0,sys.argv[1]);import learn_curation as c;"
+               "assert c.catalog.normalize('  Case   Form  ')=='case form'")
+        subprocess.run([sys.executable,'-B','-I','-c',probe,str(Path(__file__).resolve().parent)],
+                       check=True,timeout=20)
+
     def test_two_channels_keep_every_evidence_and_merge_with_aliases(self):
         a,b=facts(),facts('Root drip irrigation','inspect')
         data=run([a,b])

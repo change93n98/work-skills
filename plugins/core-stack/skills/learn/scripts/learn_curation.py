@@ -6,8 +6,8 @@ import time
 from urllib.parse import urlsplit
 import re
 
-import kb_catalog as catalog
 from learn_input import label, phrase, read_data, readonly, require, rsi
+import kb_catalog as catalog
 
 DEFAULT = Path.home()/'.codex/kb-search/learn-policy.json'
 BUCKETS = {'fix','method','optimization'}
