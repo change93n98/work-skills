@@ -17,6 +17,7 @@ from learn_input import rsi, phrase, require
 import kb_search as kb
 import kb_catalog as catalog
 import kb_delta
+import learn_curation
 
 DEFAULT=Path.home()/'.codex/kb-search/automation.json'
 ROUTES={'fix':'fix','optimization':'optimization','method':'method','gap':'pending','conflict':'conflict'}
@@ -38,7 +39,7 @@ def checked_bundle(folder):
     require(manifest.get("schema")=="learn-bundle/0.1" and
             rsi.digest(content.read_bytes())==manifest['files']['proposals.json'],'bundle changed')
     data=rsi.read(content)
-    require(data.get('mode')=='propose_only' and data['schema'] in ('learn-proposals/0.1','learn-proposals/0.2','learn-proposals/0.3','learn-proposals/0.4','learn-proposals/0.5','learn-proposals/0.6')
+    require(data.get('mode')=='propose_only' and data['schema'] in ('learn-proposals/0.1','learn-proposals/0.2','learn-proposals/0.3','learn-proposals/0.4','learn-proposals/0.5','learn-proposals/0.6','learn-proposals/0.7')
             and rsi.fingerprint(data)==manifest['fingerprint'],'invalid review bundle')
     return data
 
@@ -86,11 +87,35 @@ def default_xml(row):
 
 
 def plan(data,uid,routing,status,basis,draft=None,previous=None):
-    rows=[r for r in data['knowledge'] if r['id']==uid]
-    require(len(rows)==1,'select one unambiguous knowledge item')
+    collection=data.get('curation')
+    action=None
+    if collection and status in ('verified','resolved','retired'):
+        require(str(routing['space_id'])==collection['space_id'],'wrong archive space')
+        matches=[r for r in collection['actions'] if r['id']==uid]
+        if status=='verified':
+            require(len(matches)==1 and matches[0]['action']=='create',
+                    'only a new reviewed case group can be created')
+            action=matches[0]
+    else:
+        matches=[]
+    ids=matches[0]['members'] if len(matches)==1 else [uid]
+    rows=[r for r in data['knowledge'] if r['id'] in ids]
+    require(rows and sorted(r['id'] for r in rows)==sorted(ids),'incomplete knowledge group')
+    require(not any(r.get('controlled_only') for r in rows),'controlled sample requires independent confirmation')
     row=rows[0]
-    require(not row.get('controlled_only'),'controlled sample requires independent confirmation')
     category=ROUTES[row['kind']]
+    if action:
+        require(action['bucket'] in learn_curation.BUCKETS and
+                all(r['kind'] in learn_curation.BUCKETS and not r.get('archive')
+                    and r['curation']['group']==uid and r['curation']['action']=='create'
+                    and r['curation']['bucket']==action['bucket'] for r in rows),
+                'unconfirmed category or existing case')
+        category=action['bucket']
+        if len(rows)>1:
+            require(draft,'supply a reviewed combined draft')
+            topics={n['key']:n for r in rows for n in r.get('relations',{}).get('topics',[])}
+            row=dict(row,title=action['title'],relations=dict(status='proposed',topics=list(topics.values()))
+                     if topics else {})
     route=category
     if status in ('resolved','retired'):
         require(previous and catalog.valid_url(previous) and draft,'supply the previous wiki record and a reviewed draft')
@@ -123,6 +148,8 @@ def plan(data,uid,routing,status,basis,draft=None,previous=None):
     included={k:url for k,url in targets.items() if url in links}
     if included:
         request['subjects']=dict(targets=included,map_sha=data['map']['fingerprint'])
+    if action:
+        request['claims']=[dict(item=x['id'],claim=learn_curation.claim(x)) for x in rows]
     return request
 
 
@@ -267,6 +294,12 @@ def archive(request,pin,routing,wiki,path):
         with db:
             db.execute('BEGIN IMMEDIATE')
             row=db.execute('SELECT * FROM journal WHERE pin=?',(pin,)).fetchone()
+            if not row and request.get('claims') and db.execute(
+                    "SELECT 1 FROM sqlite_schema WHERE name='curated'").fetchone():
+                for member in request['claims']:
+                    require(not db.execute("SELECT 1 FROM curated WHERE space=? AND claim=? AND active=1",
+                            (request['space_id'],member['claim'])).fetchone(),
+                            'case already covered; repeat the lookup')
             related=db.execute("""SELECT * FROM journal WHERE space=? AND pin!=?
                 AND (item=? OR (parent=? AND caption=?) OR content=?) ORDER BY rowid""",
                 (request["space_id"],pin,request['item'],request['parent'],caption,content)).fetchall()
@@ -318,6 +351,13 @@ def archive(request,pin,routing,wiki,path):
             if delta.get("space_backup"):
                 db.execute("INSERT OR REPLACE INTO space_receipts VALUES(?,?,?,?)",
                            (pin,revision,delta["space_backup"]["seq"],int(time.time())))
+            if request.get('claims'):
+                learn_curation.record(db,request['space_id'],
+                    [dict(x,url=url,revision=revision) for x in request['claims']],pin)
+            if request.get('previous') and db.execute(
+                    "SELECT 1 FROM sqlite_schema WHERE name='curated'").fetchone():
+                db.execute('UPDATE curated SET active=0 WHERE space=? AND url=?',
+                           (request['space_id'],request['previous']))
             # A read-back of an already indexed publication must not move its first-use boundary.
             indexed_at=row['updated'] if row and row['state']=='indexed' and row['revision']==revision else int(time.time())
             db.execute("UPDATE journal SET state='indexed',updated=? WHERE pin=?",(indexed_at,pin))

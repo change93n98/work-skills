@@ -1,4 +1,4 @@
-"""Learn 0.6. Local proposals for a session or one exact task."""
+"""Learn 0.7. Local proposals for a session or one exact task."""
 from pathlib import Path
 import argparse
 import json
@@ -12,6 +12,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from learn_input import rsi, require, select, SKILLS
 from derive import derive
 import learn_checks
+import learn_curation
 
 
 def encode(data):
@@ -25,7 +26,7 @@ def escape(text):
 def render(result):
     counts=result['counts']
     title="指定任务" if result['scope']=='task' else "整次会话"
-    lines=[f"# Learn V0.6 · {title}", "",
+    lines=[f"# Learn V0.7 · {title}", "",
            f"共 {len(result['tasks'])} 个任务，知识记录 {counts['knowledge']} 条（关联既有记录 {counts['linked']} 条），新增技能建议 {counts['skills']} 条。本次复盘只生成本机报告。",""]
     for t in result['tasks']:
         state={'passed':'完成','blocked':'受阻','failed':'失败'}[t['status']]
@@ -34,7 +35,8 @@ def render(result):
             s=t['evidence_summary']
             lines.append(f"  - 证据类型 {s['coverage']} · 来源 {s['mode']} · 待核观察 {s['observations']} 条")
     if counts.get('archived') or counts.get('adopted'):
-        lines+=['',f"已有归档 {counts.get('archived',0)} 条，已记录采纳 {counts.get('adopted',0)} 项。历史回执不代表当前版本仍然有效。"]
+        lines+=['',f"按原编号直接匹配的归档 {counts.get('archived',0)} 条，已采纳技能建议 {counts.get('adopted',0)} 项。合并记录和旧页补充另按内容与修订核对。"]
+    lines+=learn_curation.render(result,escape)
     for group,name,prefix in [('knowledge','知识库更新','K'),('skills','技能改进','S'),('deferred','其余候选','D')]:
         if group=='deferred' and not result[group]:
             continue
@@ -46,6 +48,8 @@ def render(result):
         for i,p in enumerate(result[group],1):
             kind="已有待审项" if p['disposition']=='linked' else "新草案"
             if group=='knowledge':
+                if p.get('curation'):
+                    kind=learn_curation.LABELS[p['curation']['action']]
                 if p.get('controlled_only'):
                     kind='受控样例 · 仍需独立验证'
                 if p.get('archive'):
@@ -66,9 +70,11 @@ def render(result):
             for field,caption in (('basis','依据'),('target','位置'),('action','建议'),('test','验证'),('limit','边界')):
                 lines.append(f"- **{caption}**　{escape(p[field])}")
             lines+=["- **追溯**　"+' · '.join(escape(e) for e in p['evidence']),""]
-            if p.get('relations'):
+            if p.get('relations') and p.get('curation',{}).get('action')!='reuse':
                 import learn_map
                 lines+=learn_map.render(p['relations'],escape)+['']
+            for member in p.get('members',[]):
+                lines.append('- 合并来源　'+escape(member['title'])+' · '+member['id'])
             for observation in p.get('other_observations',[]):
                 lines.append(f"- {observation['task']}　{escape(observation['basis'])}　{escape(observation['limit'])}")
     if result.get('adopted'):
@@ -212,6 +218,10 @@ def main(argv=None):
     group=parser.add_mutually_exclusive_group()
     group.add_argument("--map",type=Path,help="private subject and reference vocabulary")
     group.add_argument("--no-map",action="store_true",help="skip local topic suggestions")
+    policy=parser.add_mutually_exclusive_group()
+    policy.add_argument('--policy',type=Path,help='reviewed local concepts and merge rules')
+    policy.add_argument('--no-policy',action='store_true',help='skip automatic grouping')
+    parser.add_argument('--case-index',type=Path,help='explicit case metadata for an isolated replay')
     args=parser.parse_args(argv)
     rows=select(args)
     learn_checks.bind(rows,args)
@@ -227,14 +237,33 @@ def main(argv=None):
         if any(history[k] for k in ('knowledge','changes','adoptions')):
             result['impact']=history
     learn_impact.recheck(result)
-    checks=learn_checks.attach(result,rows)
-    if checks:
-        result['regressions']=checks
+    learn_checks.mark_sources(result,rows)
     if args.only!='skill' and not args.no_map:
         import learn_map
         if args.map or (args.state.resolve()==(Path.home()/'.codex/rsi-state').resolve()
                         and learn_map.DEFAULT.is_file()):
             learn_map.attach(result,learn_map.load(args.map or learn_map.DEFAULT))
+    default_state=args.state.resolve()==(Path.home()/'.codex/rsi-state').resolve()
+    use_policy=not args.no_policy and (args.policy or (default_state and not args.no_map
+                and not args.map and learn_curation.DEFAULT.is_file()))
+    require(not args.case_index or use_policy,'select a policy for case metadata')
+    if use_policy:
+        cfg=learn_curation.policy(args.policy or learn_curation.DEFAULT)
+        index=None
+        if args.case_index:
+            from learn_input import read_data
+            index=read_data(args.case_index)[0]
+        elif default_state and result['knowledge']:
+            import learn_archive, kb_search
+            try:
+                src,_,routing=learn_archive.config(learn_archive.DEFAULT,kb_search.CONFIG)
+                index=learn_curation.case_index(src,routing)
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,ImportError,sqlite3.Error):
+                result['catalog_status']='unavailable'
+        learn_curation.consolidate(result,cfg,index,learn_curation.receipts(args.state,cfg['space_id']))
+    checks=learn_checks.attach(result,rows,prepared=True)
+    if checks:
+        result['regressions']=checks
     folder,reused=save(result,args.state,args.out)
     print(json.dumps(dict(scope=args.mode,mode=result["mode"],tasks=len(result['tasks']),
             counts=result["counts"],reused=reused,report=str(folder/'proposals.md')),ensure_ascii=False))

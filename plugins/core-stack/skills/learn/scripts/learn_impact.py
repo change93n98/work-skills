@@ -94,7 +94,13 @@ def archives(state):
         db.row_factory=sqlite3.Row
         rows=db.execute("""SELECT item,status,state,url,revision,updated FROM journal
                         WHERE state='indexed' ORDER BY rowid""")
-        return {r['item']:dict(r) for r in rows}
+        result={r['item']:dict(r) for r in rows}
+        if db.execute("SELECT 1 FROM sqlite_schema WHERE name='supplements'").fetchone():
+            for r in db.execute("""SELECT item,url,revision,updated FROM supplements
+                                   WHERE active=1 ORDER BY updated,rowid"""):
+                if result.get(r['item'],{}).get('updated',-1)<r['updated']:
+                    result[r['item']]=dict(r,state='indexed',status='verified')
+        return result
 
 
 def observations(state,task):

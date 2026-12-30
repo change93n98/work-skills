@@ -68,15 +68,13 @@ def distribute(result):
     result['skills'],result['deferred']=ranked[:3],ranked[3:]
 
 
-def attach(result,rows):
-    distribute(result)
+def mark_sources(result,rows):
     sources={r['task']:r for r in rows}
     for item in result['knowledge']:
         modes={source.get('replay',source.get('attachment',{})).get('mode','unspecified')
-               for key in item['tasks'] for source in [sources[key]]}
+               for key in item['tasks'] for source in [sources.get(key,{})]}
         if 'fixture' in modes:
             item['controlled_only']=True
-    by_skill=defaultdict(list)
     for task in result['tasks']:
         row=sources[task['task']]
         check=row.get('replay')
@@ -84,13 +82,22 @@ def attach(result,rows):
             task['attachment']=row['attachment']
         if check:
             task['replay']=check
+
+
+def attach(result,rows,*,prepared=False):
+    distribute(result)
+    if not prepared:
+        mark_sources(result,rows)
+    by_skill=defaultdict(list)
+    for task in result['tasks']:
+        check=task.get('replay')
         if result['only']=='knowledge':
             continue
         candidates=[p for p in result['skills']+result['deferred']
                     if p['skill']==task['skill'] and task['task'] in p['tasks']]
         by_skill[task['skill']].append(dict(
             task=task['task'],revision=task.get('revision'),status=task['status'],
-            evidence=check or row.get('attachment'),
+            evidence=check or task.get('attachment'),
             checks=[dict(item=p['id'],target=p['target'],test=p['test'],limit=p['limit'],
                          shortlist=p in result['skills']) for p in candidates]))
     return {k:dict(schema='learn-regression/1',skill=k,cases=v) for k,v in by_skill.items()}

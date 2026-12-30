@@ -38,9 +38,16 @@ def record(folder,target,package,pin,review,state):
         db.execute("""CREATE TABLE IF NOT EXISTS releases(
             skill TEXT,item TEXT,version TEXT,pin TEXT,old_rev TEXT,new_rev TEXT,
             PRIMARY KEY(skill,item,pin))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS merged_items(
+            skill TEXT,member TEXT,task TEXT,combined TEXT,pin TEXT,
+            PRIMARY KEY(skill,member,task,pin))""")
         db.execute('BEGIN IMMEDIATE')
         count=0
         for item in selected:
+            for member in item.get('members',[]):
+                require(member['tasks'] and set(member['tasks'])<=set(item['tasks']),'invalid merged task')
+                db.executemany('INSERT OR IGNORE INTO merged_items VALUES(?,?,?,?,?)',
+                    [(skill,member['id'],t,item['id'],pin) for t in member['tasks']])
             db.execute('INSERT OR IGNORE INTO releases VALUES(?,?,?,?,?,?)',
                        (skill,item['id'],manifest['version'],pin,manifest['before'],manifest['after']))
             for task in item['tasks']:
@@ -78,12 +85,17 @@ def annotate(result,state):
     if decisions.is_file() and (result['skills'] or result['deferred']):
         active=[]
         with closing(readonly(decisions)) as db:
+            merged=db.execute("SELECT 1 FROM sqlite_schema WHERE name='merged_items'").fetchone()
             for p in result['skills']+result['deferred']:
                 events={}
                 for task in p['tasks']:
-                    row=db.execute("""SELECT action,version FROM decisions WHERE skill=? AND item=?
-                                    AND task=? ORDER BY rowid DESC LIMIT 1""",
-                                   (p['skill'],p['id'],task)).fetchone()
+                    where='d.item=:item'
+                    if merged:
+                        where+=''' OR EXISTS(SELECT 1 FROM merged_items m WHERE m.skill=d.skill
+                            AND m.task=d.task AND m.member=:item AND m.combined=d.item AND m.pin=d.pin)'''
+                    row=db.execute('SELECT d.action,d.version FROM decisions d WHERE d.skill=:skill '
+                                   'AND d.task=:task AND ('+where+') ORDER BY d.rowid DESC LIMIT 1',
+                                   dict(skill=p['skill'],item=p['id'],task=task)).fetchone()
                     if row:
                         events[task]=dict(status=row[0],version=row[1])
                 if events:

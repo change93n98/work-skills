@@ -1,5 +1,7 @@
 # 复核与飞书归档
 
+启用了[归档策略](curation.md)时，先检查 `curation.actions`。新增只接受指定组的完整 ID，补充必须指向原文并通过单独的段落预览。原始成员仍用于证据追溯。
+
 运行 `python scripts/rsi.py /learn archive --help` 查看独立的归档入口。也可在技能目录运行 `python -I -B scripts/learn.py archive --help`。
 
 ## 查重和分类

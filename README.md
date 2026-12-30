@@ -1,6 +1,6 @@
-# Work Skills v0.4.1
+# Work Skills v0.5
 
-修复隔离 Python 首次查询没有加载整库备份依赖时缺少关联提示的问题。直接启动检索即可使用 `--related`，无需先运行备份命令。
+本版将知识观察整理成可审核的归档计划。查重、分类、合并和采纳保留独立证据，还提供[阶段显存检查](plugins/gpu-infer-kit/skills/ai-infra/references/memory-phases.md)、[算子验收](plugins/gpu-infer-kit/skills/kernel-dev/references/validation.md)和[模型服务检查](plugins/gpu-infer-kit/skills/tecovllm-workflow/references/smoke.md)。
 
 工作技能由 5 个插件组成。Windows、WSL 的 Codex 与 AGY 可以安装同一份经过核验的发行包。技能输入和产物保持各自格式，任务收尾通过 [统一证据协议](plugins/core-stack/skills/rsi/references/results.md) 进入本机 RSI。查库、实际采纳、效果验证和发布是不同步骤。
 
@@ -18,7 +18,9 @@
 
 已有 trace 可直接用 `llm-prof`。需要手册或历史依据时由 `kb-search` 查证。复验后用 `/learn task` 提炼知识和可重复的执行步骤，分别审核。完整用法见 [AI Infra 工具与离线检查](plugins/gpu-infer-kit/README.md)。
 
-## Learn V0.6 · 从任务中学习
+## Learn V0.7 · 从任务中学习
+
+配置[本机归档规则](plugins/core-stack/skills/learn/references/curation.md)后，`/learn` 同时检查标题、词组、实战目录、修订和历史处理记录。相似案例先建议补充，已有完整记录则直接复用。遇到多个候选或目录不可验证时暂停推广。没有规则时继续使用原有单条复盘。
 
 在本机配置[专题映射与双向引用](plugins/core-stack/skills/learn/references/topics.md)，可以给实战草案附上相关专题、案例、手册和已知冲突。审核通过后，案例归档和专题追加分别执行。已接入的整库备份保留同空间快捷入口，离线恢复只索引原页。检索时可用 `--related 5` 查看引用线索。
 
@@ -34,7 +36,7 @@ python scripts/rsi.py learn archive status
 
 [跨任务反馈](plugins/core-stack/skills/learn/references/impact.md)分别跟踪资料检索、实际复用、后续效果和技能改进。用 `python scripts/rsi.py learn impact report` 查看结果。任务收尾只关联已核实的引用，用户和 Agent 需要根据真实产物确认应用及效果。历史重放、独立实战和模拟测试分开统计，回归证据在下一轮复核中单独提示。
 
-## RSI 1.2 · 跨技能改进
+## RSI 1.3 · 跨技能改进
 
 用[多技能验收](plugins/core-stack/skills/rsi/references/portfolio.md)检查每个生产者的样本、产物和回归条件。通用变更可显式指定涉及的技能与最低覆盖数。重复样本、受控样例和未验证的回执不增加独立历史样本数。多组性能结果可用[配对检查](plugins/core-stack/skills/verify-numbers/references/paired.md)核对主指标与保护项。
 

@@ -165,7 +165,7 @@ def event_items(row,only):
     knowledge,skills,held=[],[],[]
     for e in row["events"]:
         fields={'kind','topic','scope','observation','action','result','verification',
-                'boundary','evidence','step','repeatable','comparison'}
+                'boundary','evidence','step','repeatable','comparison','version'}
         require(isinstance(e,dict) and set(e)<=fields,"unexpected event fields")
         kind=e['kind']
         require(kind in LESSONS or kind in FRICTION,"invalid event kind")
@@ -190,6 +190,8 @@ def event_items(row,only):
         refs=sources(row)+[ref]
         limits=text.get("boundary","只确认所列范围，其他环境需复验。")
         line=text["scope"]+" · "+text['observation']
+        if 'version' in text:
+            line='['+phrase(text['version'],80)+'] '+line
         validated=all(known(k) for k in ("action","result","verification"))
         if kind=='optimization':
             measured=improvement(e.get('comparison'))
@@ -209,6 +211,8 @@ def event_items(row,only):
             knowledge.append(item(row,kind,topic,line,"知识库 / "+LESSONS[kind],
                 text['action']+" 验证结果："+text['result'],text['verification'],
                 limit=limits,refs=refs,priority=3 if kind=='fix' else 2))
+            if 'version' in text:
+                knowledge[-1]['version']=text['version']
             if not e.get('repeatable'):
                 continue
             kind='manual'
@@ -224,6 +228,8 @@ def event_items(row,only):
             row['skill']+" / "+FRICTION[kind]+" / "+text["step"],
             operation+" 已验证做法："+text['action'],text['verification'],
             limit=limits,refs=refs,priority=3 if kind in ('failure','correction') else 2))
+        if 'version' in text:
+            skills[-1]['version']=text['version']
     return knowledge,skills,held
 
 
@@ -275,7 +281,7 @@ def derive(rows,mode,only):
         candidate['category']={'fix':'fix','optimization':'optimization','method':'method',
                                'gap':'pending','conflict':'conflict'}[candidate['kind']]
         candidate['review_state']='conflict' if candidate['kind']=='conflict' else 'pending'
-    return dict(schema='learn-proposals/0.6',mode='propose_only',scope=mode,only=only,
+    return dict(schema='learn-proposals/0.7',mode='propose_only',scope=mode,only=only,
                 tasks=tasks,knowledge=knowledge,skills=skills[:3],deferred=skills[3:],held=held,
                 counts=dict(knowledge=len(knowledge),linked=sum(x['disposition']=='linked' for x in knowledge),
                             skills=min(3,len(skills)),deferred=max(0,len(skills)-3),held=len(held)))
