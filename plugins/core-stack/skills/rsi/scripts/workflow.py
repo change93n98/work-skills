@@ -415,6 +415,7 @@ def main(argv=None):
     close.add_argument('--findings',type=Path)
     close.add_argument('--issue',action='append',default=[])
     close.add_argument('--mode',choices=('live','replay','fixture'),default='live')
+    close.add_argument('--effect',type=Path,help='bind a controlled skill-effect/1 measurement')
     results=actions.add_parser('result',help='read normalized task results, including historical receipts')
     group=results.add_mutually_exclusive_group(required=True)
     group.add_argument('--skill')
@@ -471,10 +472,16 @@ def main(argv=None):
                 result=begin(db,catalog,a.skill,a.check,a.task,a.group,
                      read(a.findings) if a.findings else None,read(a.config) if a.config else None,a.split)
             elif a.op=='end':
+                require(not a.effect or (a.proof and a.sample),'measurement requires sample and artifact')
                 result=complete(db,a.task,a.status,elapsed_ms=a.elapsed_ms,tokens=a.tokens,
                        retries=a.retries,corrections=a.corrections,proof=a.proof,
                        outcomes=read(a.outcomes) if a.outcomes else None,sample=a.sample,findings=a.findings,
                        issues=a.issue,mode=a.mode)
+                if a.effect:
+                    sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'learn/scripts'))
+                    import learn_effects
+                    result['effect']=learn_effects.attach(a.state.expanduser(),a.task,effect=a.effect,
+                                                          sample=a.sample,artifact=a.proof)
             elif a.op=='result':
                 result=task_result.view(fetch(db,a.task)) if a.task else [
                     task_result.view(e) for e in tasks(db,a.skill) if e['completion']]

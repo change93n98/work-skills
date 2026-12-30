@@ -74,7 +74,8 @@ def receipt(state,task):
     require(r,'unknown task')
     record=json.loads(r[0])
     require(task==record['task'],'task binding mismatch')
-    status=json.loads(r[1])['status'] if r[1] else 'open'
+    completion=json.loads(r[1]) if r[1] else {}
+    status=completion['status'] if r[1] else 'open'
     archive=state/'knowledge/knowledge.sqlite3'
     if archive.is_file():
         with closing(readonly(archive)) as db:
@@ -84,7 +85,15 @@ def receipt(state,task):
     started=datetime.fromisoformat(record['started'])
     require(started.tzinfo is not None,'task time missing timezone')
     return dict(task=task,skill=label(record['skill'],True),revision=record['revision'],
-                started=started.timestamp(),status=status)
+                started=started.timestamp(),status=status,build=record.get('build'),
+                mode=completion.get('result',{}).get('mode'))
+
+
+def check_kind(task,kind):
+    if task.get('mode')=='fixture':
+        require(kind=='synthetic','a fixture cannot be used as replay or field evidence')
+    if task.get('mode')=='replay':
+        require(kind!='observed','a replay cannot be used as field evidence')
 
 
 def archives(state):
@@ -171,7 +180,8 @@ def capture(state,task):
                 if not revision.isdigit():continue
                 source=('conflict' if (ref.get('location'),revision) in conflicts else
                         'stale' if revision!=str(d['revision']) else
-                        'backup' if ref.get('snapshot') or ref.get('source') in obs.get('backups',{}) else
+                        'backup' if 'snapshot' in ref or ref.get('source') in obs.get('backups',{}) else
+                        'partial' if obs.get('complete') is False else
                         'open_issue' if d['status'] not in ('verified','resolved') else 'live')
                 found.add((task,item,revision,source,rsi.fingerprint(d['url'])))
     with closing(connect(state)) as db,db:
@@ -179,7 +189,8 @@ def capture(state,task):
         db.execute("""INSERT INTO tasks VALUES(:task,:skill,:revision,:started,:status)
             ON CONFLICT(task) DO UPDATE SET status=excluded.status WHERE tasks.status='open'""",task_info)
         db.executemany('INSERT OR IGNORE INTO hits VALUES(?,?,?,?,?)',sorted(found))
-    eligible=sorted({r[1] for r in found if r[3]=='live'})
+    eligible=sorted({r[1] for r in found if r[3]=='live'}-
+                    {r[1] for r in found if r[3]=='conflict'})
     return dict(task=task,matched=len({r[1] for r in found}),
                 eligible=len(eligible),eligible_items=eligible,status=task_info['status'])
 
@@ -207,6 +218,7 @@ def register_use(state,data,artifact,sample):
     require(artifact.stat().st_size and sample.stat().st_size,'empty evidence')
     task_info=receipt(state,task)
     require(task_info['status']!='open','finish the task before confirming use')
+    check_kind(task_info,data['kind'])
     require(task_info['status']=='passed' or data['verdict']!='helpful','a failed task cannot prove benefit here')
     d=archives(state).get(item)
     require(d and d['status'] in ('verified','resolved') and str(d['revision'])==rev and
@@ -214,28 +226,37 @@ def register_use(state,data,artifact,sample):
     capture(state,task)
     with closing(connect(state)) as db,db:
         db.execute('BEGIN IMMEDIATE')
-        page=rsi.fingerprint(d['url'])
-        require(db.execute("SELECT 1 FROM hits WHERE task=? AND item=? AND revision=? AND source='live' AND page=?",
-                           (task,item,rev,page)).fetchone(),'no matched live reference on this task')
-        require(not db.execute("SELECT 1 FROM hits WHERE task=? AND item=? AND revision=? AND source='conflict'",
-                               (task,item,rev)).fetchone(),'conflicting references require review')
-        check_sample(state,task,data['sample_sha256'],db)
-        pin_kind(db,data['kind'],data['sample_sha256'],data['artifact_sha256'])
-        identity=(task,item,rev,data['sample_sha256'],page)
-        exists=db.execute("""SELECT record,verdict,kind FROM applications WHERE task=? AND item=?
-                             AND revision=? AND sample=? AND page=?""",identity).fetchone()
-        h=rsi.fingerprint(data)
-        repeated=bool(exists and exists[0]==h)
-        if not repeated:
-            if exists:
-                require(exists[1]=='applied' and exists[2]==data['kind'] and data['verdict']!='applied',
-                        'verdict already finalized')
-            db.execute("""INSERT INTO applications VALUES(?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(task,item,revision,sample,page) DO UPDATE SET
-                verdict=excluded.verdict,proof=excluded.proof,record=excluded.record""",
-                (task,item,rev,data['verdict'],data['kind'],identity[3],data['artifact_sha256'],h,page))
-            db.execute("""INSERT INTO use_history VALUES(?,?,?,?,?,?,?,?,?,CAST(strftime('%s','now') AS INTEGER))""",
-                (task,item,rev,page,identity[3],data['verdict'],data['kind'],data['artifact_sha256'],h))
+        return write_application(db,state,data,d['url'])
+
+
+def write_application(db,state,data,url):
+    """Write a validated use under the caller's transaction."""
+    task,item,rev=data['task'],data['item'],str(data['revision'])
+    page=rsi.fingerprint(url)
+    require(db.execute("SELECT 1 FROM hits WHERE task=? AND item=? AND revision=? AND source='live' AND page=?",
+                       (task,item,rev,page)).fetchone(),'no matched live reference on this task')
+    require(not db.execute("SELECT 1 FROM hits WHERE task=? AND item=? AND revision=? AND source='conflict'",
+                           (task,item,rev)).fetchone(),'conflicting references require review')
+    check_sample(state,task,data['sample_sha256'],db)
+    pin_kind(db,data['kind'],data['sample_sha256'],data['artifact_sha256'])
+    identity=(task,item,rev,data['sample_sha256'],page)
+    exists=db.execute("""SELECT record,verdict,kind FROM applications WHERE task=? AND item=?
+                         AND revision=? AND sample=? AND page=?""",identity).fetchone()
+    h=rsi.fingerprint(data)
+    repeated=bool(exists and exists[0]==h)
+    if not repeated:
+        if not exists and db.execute("SELECT 1 FROM sqlite_schema WHERE name='effect_samples'").fetchone():
+            require(not db.execute("SELECT 1 FROM effect_samples WHERE task=?",(task,)).fetchone(),
+                    'a sealed comparison cannot gain new applications')
+        if exists:
+            require(exists[1]=='applied' and exists[2]==data['kind'] and data['verdict']!='applied',
+                    'verdict already finalized')
+        db.execute("""INSERT INTO applications VALUES(?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(task,item,revision,sample,page) DO UPDATE SET
+            verdict=excluded.verdict,proof=excluded.proof,record=excluded.record""",
+            (task,item,rev,data['verdict'],data['kind'],identity[3],data['artifact_sha256'],h,page))
+        db.execute("""INSERT INTO use_history VALUES(?,?,?,?,?,?,?,?,?,CAST(strftime('%s','now') AS INTEGER))""",
+            (task,item,rev,page,identity[3],data['verdict'],data['kind'],data['artifact_sha256'],h))
     return dict(task=task,item=item,verdict=data['verdict'],reused=repeated)
 
 
@@ -266,6 +287,7 @@ def compare(state,data,sample,baseline,candidate):
     task=receipt(state,data['task'])
     require(task['skill']==data['skill'] and task['status']!='open','wrong skill or open task')
     require(data['kind'] in SOURCES and DIGEST.fullmatch(data['pin']),'invalid experiment type or pin')
+    check_kind(task,data['kind'])
     a,b=data['baseline'],data['candidate']
     raw=file_digest(sample)
     require(sample.stat().st_size>0,'empty sample')
@@ -369,6 +391,11 @@ def in_force(edge,started):
     return bool(events and events[-1]=='adopted')
 
 
+def active_count(edges,skill,revision,started):
+    return len({row['pin'] for row in edges if row['skill']==skill and row['new_rev']==revision
+                and in_force(row,started)})
+
+
 def distinct(evidence):
     """Multiple observations of a sample are not independent votes."""
     groups=defaultdict(set)
@@ -467,18 +494,34 @@ def report(state,skill=None,tasks=None):
     return answer
 
 
-def brief(state,skill,revision=None):
+def brief(state,skill,revision=None,build=None):
     """Advisory only. Re-read a source before applying its guidance to another task."""
     summary=report(state,skill)
     sources=archives(state)
+    bad=[]
+    file=state/'learn/impact.sqlite3'
+    if file.is_file():
+        with closing(readonly(file)) as db:
+            measured=db.execute("SELECT 1 FROM sqlite_schema WHERE name='effect_samples'").fetchone()
+        if measured:
+            import learn_effects
+            bad=learn_effects.regressions(learn_effects.overview(state,skill))
     notes=[]
+    references=[]
     for item in summary['knowledge']:
         if not item['current'] or not item['applied_tasks']:continue
         actions={e['next'] for e in item['outcomes'] if e['kind']!='synthetic'}
         action=('review' if 'review' in actions else 'repeatable' if 'repeatable' in actions
                 else 'need_another_sample' if 'need_another_sample' in actions
                 else 'recheck_on_new_task' if 'recheck_on_new_task' in actions else 'need_evidence')
-        if action=='need_evidence':continue
+        if any(r['target']=='knowledge' and r['change']==item['item'] and
+               r['knowledge_revision']==item['revision'] and r['knowledge_page']==item['page'] for r in bad):
+            action='review'
+        if action=='need_evidence':
+            if not any(e['kind']!='synthetic' and e['counts'].get('applied') for e in item['outcomes']):
+                continue
+            references.append(dict(item=item['item'],revision=item['revision'],next='verify_applicability'))
+            continue
         notes.append(dict(item=item['item'],revision=item['revision'],next=action,
                           url=sources[item['item']]['url']))
     live={(e['item'],e['pin']) for e in current_edges(state)
@@ -486,15 +529,46 @@ def brief(state,skill,revision=None):
     checks=[dict(item=r['item'],metric=r['metric'],version=r['version'],next=r['next'])
             for r in summary['changes'] if r['kind']!='synthetic' and (r['item'],r['pin']) in live
             and r['next'] in ('review','recheck_on_new_task','need_another_sample')]
+    for row in bad:
+        if row['target']=='knowledge' or (revision and revision!=row['revision']):
+            continue
+        if row['target']=='workflow' and build and row['after_build']!=build:
+            continue
+        if row['target']=='skill' and not any(pin==row['change'] for item,pin in live):
+            continue
+        check=dict(item=row['change'][:24],metric=row['protocol'],
+                   version=(row['after_build'] or row['revision'])[:12],next='review')
+        if check not in checks:
+            checks.append(check)
     notes.sort(key=lambda r:(r['next']!='review',r['item']))
     checks.sort(key=lambda r:(r['next']!='review',r['item']))
-    return dict(skill=skill,knowledge=notes[:3],checks=checks[:3])
+    return dict(skill=skill,knowledge=notes[:3],checks=checks[:3],references=references[:3])
 
 
 def recheck(result):
     """Feed measured regressions back to a scoped RSI review without changing any skill."""
     from derive import collapse
     proposed=[]
+    if result.get('effects'):
+        import learn_effects
+        for row in learn_effects.regressions(result['effects']):
+            if row['target']=='knowledge':
+                if result['only']!='skill':
+                    result['held'].append(dict(task=row['task'],topic=row['change'],channel='knowledge',
+                        reason='复用对照出现退化或验收不完整。重新核对当前修订及适用条件。'))
+                continue
+            if result['only']=='knowledge':
+                continue
+            stage=row['protocol']
+            scope='共享工作流' if row['target']=='workflow' else row['skill']
+            uid=rsi.fingerprint([row[k] for k in ('skill','target','mode','change','protocol','verdict')])[:24]
+            proposed.append(dict(id=uid,skill=row['skill'],kind='recheck',priority=4,disposition='draft',
+                title=f"复核 {stage} 的阶段对照",target=scope+' / '+stage,
+                basis=f"{row['mode']} 对照出现 {row['verdict']}，新增错误 {row['introduced']} 项。",
+                action="按相同条件复测，检查新增错误、阶段耗时及质量保护条件。",tasks=[row['task']],
+                test="复测本次输入和独立样本。验收完整，无新增错误，再核对阶段耗时。",
+                limit="有待复查。不能据此推断原因或自动改动版本。",
+                evidence=['任务 '+row['task'],'对照 '+row['baseline']]))
     changes=[] if result.get('only')=='knowledge' else result.get('impact',{}).get('changes',[])
     for metric in changes:
         if metric['kind']=='synthetic' or metric['next']!='review':
@@ -551,10 +625,13 @@ def main(argv):
         result=[capture(a.state,k) for k in dict.fromkeys(a.tasks)]
     elif a.operation=='report':
         result=report(a.state,label(a.skill,True) if a.skill else None,a.task)
+        import learn_effects
+        result['effects']=learn_effects.overview(a.state,a.skill,a.task)
     elif a.operation=='brief':
         meta=receipt(a.state,a.task) if a.task else None
         require(not meta or meta['skill']==a.skill,'task is from another skill')
-        result=brief(a.state,label(a.skill,True),meta['revision'] if meta else None)
+        result=brief(a.state,label(a.skill,True),meta['revision'] if meta else None,
+                     meta.get('build') if meta else None)
     elif a.operation=='batch':
         result=bind_batch(a.state,rsi.read(a.record),a.sample)
     elif a.operation=='use':

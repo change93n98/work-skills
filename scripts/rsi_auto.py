@@ -41,9 +41,10 @@ def start(repo, state, paths, client="codex"):
 
 
 def end(repo, state, ids, outcome, retries=None, corrections=None, *, sample=None, artifact=None,
-        findings=None, issues=(), mode="live"):
-    attached=bool(sample or artifact or findings or issues)
+        findings=None, issues=(), mode="live", used=(), effect=None):
+    attached=bool(sample or artifact or findings or issues or used or effect)
     w.require(not attached or len(set(ids))==1, "bind evidence to one task at a time")
+    w.require(not (used or effect) or (sample and artifact),"verified usage needs a sample and an artifact")
     db = w.connect(state, repo)
     try:
         receipts = [w.fetch(db, i) for i in dict.fromkeys(ids)]
@@ -72,6 +73,7 @@ def end(repo, state, ids, outcome, retries=None, corrections=None, *, sample=Non
             saved=w.fetch(db, task)
             skill=r['skill']
             item=dict(skill=skill, task=task, status=outcome, result=w.task_result.view(saved))
+            item['activity']={k:saved['completion'].get(k) for k in ('elapsed_ms','retries','corrections')}
             if w.signals(skill,[saved])['findings']:
                 dest=state/'auto-review'/skill/task
                 # A later decision can close one of several findings. Never overwrite the original packet.
@@ -87,6 +89,25 @@ def end(repo, state, ids, outcome, retries=None, corrections=None, *, sample=Non
                     item['knowledge']=batch[item['task']]
             except Exception as exc:
                 for item in result:item['knowledge']={'pending':True,'error':type(exc).__name__}
+        sys.path.insert(0,str(ROOT/'plugins/core-stack/skills/learn/scripts'))
+        # Keep ordinary receipts cheap. The event is already validated above.
+        for item in result:
+            item['activity'].update(mode=item['result']['mode'],active_releases=0)
+        if (state/'learn/feedback.sqlite3').is_file():
+            try:
+                import learn_impact
+                edges=learn_impact.current_edges(state)
+                for item,event in zip(result,receipts):
+                    r=event['receipt']
+                    item['activity']['active_releases']=learn_impact.active_count(
+                        edges,r['skill'],r['revision'],datetime.fromisoformat(r['started']).timestamp())
+            except (ValueError,KeyError,TypeError,OSError,sqlite3.Error,ImportError):
+                for item in result:
+                    item['activity'].update(active_releases=None,attribution='unavailable')
+        if used or effect:
+            import learn_effects
+            result[0]['effect']=learn_effects.attach(state,result[0]['task'],used=used,effect=effect,
+                                                     sample=sample,artifact=artifact)
         return result
     finally:
         db.close()
@@ -112,6 +133,9 @@ def main():
     finish.add_argument('--findings',type=Path)
     finish.add_argument('--issue',action='append',default=[])
     finish.add_argument('--mode',choices=('live','replay','fixture'),default='live')
+    finish.add_argument('--used',action='append',default=[],metavar='ITEM',
+                        help='previously verified, actually applied knowledge item ID')
+    finish.add_argument('--effect',type=Path,help='explicit skill-effect/1 stage measurements')
     a=p.parse_args()
     try:
         repo=a.repo.resolve()
@@ -124,8 +148,8 @@ def main():
                     import learn_impact
                     for name in result:
                         current=learn_impact.receipt(state,result[name])
-                        hints=learn_impact.brief(state,name,current['revision'])
-                        if hints['knowledge'] or hints['checks']:
+                        hints=learn_impact.brief(state,name,current['revision'],current.get('build'))
+                        if hints['knowledge'] or hints['checks'] or hints.get('references'):
                             # No content, paths, or links in the automatic receipt.
                             print('Learn feedback available (learn impact brief --skill '+name+' --task '+result[name]+')',
                                   file=sys.stderr)
@@ -133,7 +157,7 @@ def main():
                     print('Learn briefing skipped: '+type(exc).__name__,file=sys.stderr)
         else:
             result=end(repo,state,a.ids,a.outcome,a.retries,a.corrections,sample=a.sample,artifact=a.artifact,
-                       findings=a.findings,issues=a.issue,mode=a.mode)
+                       findings=a.findings,issues=a.issue,mode=a.mode,used=a.used,effect=a.effect)
         print(json.dumps(result,ensure_ascii=False))
     except (ValueError,KeyError,TypeError,AttributeError,sqlite3.Error,OSError) as exc:
         p.error(str(exc))

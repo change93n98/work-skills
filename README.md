@@ -1,6 +1,6 @@
-# Work Skills v0.5
+# Work Skills v0.6
 
-本版将知识观察整理成可审核的归档计划。查重、分类、合并和采纳保留独立证据，还提供[阶段显存检查](plugins/gpu-infer-kit/skills/ai-infra/references/memory-phases.md)、[算子验收](plugins/gpu-infer-kit/skills/kernel-dev/references/validation.md)和[模型服务检查](plugins/gpu-infer-kit/skills/tecovllm-workflow/references/smoke.md)。
+用 `python -I -B scripts/rsi.py effects report` 查看[知识复用和技能改进的效果](plugins/core-stack/skills/learn/references/effects.md)。普通任务按版本汇总耗时、失败、重试和纠正。独立验收允许自动配对并分开统计时间变化、修复错误和新增错误。实战、历史回放与模拟样例分开报告。
 
 工作技能由 5 个插件组成。Windows、WSL 的 Codex 与 AGY 可以安装同一份经过核验的发行包。技能输入和产物保持各自格式，任务收尾通过 [统一证据协议](plugins/core-stack/skills/rsi/references/results.md) 进入本机 RSI。查库、实际采纳、效果验证和发布是不同步骤。
 
@@ -18,7 +18,7 @@
 
 已有 trace 可直接用 `llm-prof`。需要手册或历史依据时由 `kb-search` 查证。复验后用 `/learn task` 提炼知识和可重复的执行步骤，分别审核。完整用法见 [AI Infra 工具与离线检查](plugins/gpu-infer-kit/README.md)。
 
-## Learn V0.7 · 从任务中学习
+## Learn V0.8 · 从任务中学习
 
 配置[本机归档规则](plugins/core-stack/skills/learn/references/curation.md)后，`/learn` 同时检查标题、词组、实战目录、修订和历史处理记录。相似案例先建议补充，已有完整记录则直接复用。遇到多个候选或目录不可验证时暂停推广。没有规则时继续使用原有单条复盘。
 
@@ -36,7 +36,7 @@ python scripts/rsi.py learn archive status
 
 [跨任务反馈](plugins/core-stack/skills/learn/references/impact.md)分别跟踪资料检索、实际复用、后续效果和技能改进。用 `python scripts/rsi.py learn impact report` 查看结果。任务收尾只关联已核实的引用，用户和 Agent 需要根据真实产物确认应用及效果。历史重放、独立实战和模拟测试分开统计，回归证据在下一轮复核中单独提示。
 
-## RSI 1.3 · 跨技能改进
+## RSI 1.4 · 跨技能改进
 
 用[多技能验收](plugins/core-stack/skills/rsi/references/portfolio.md)检查每个生产者的样本、产物和回归条件。通用变更可显式指定涉及的技能与最低覆盖数。重复样本、受控样例和未验证的回执不增加独立历史样本数。多组性能结果可用[配对检查](plugins/core-stack/skills/verify-numbers/references/paired.md)核对主指标与保护项。
 
@@ -55,7 +55,9 @@ python scripts/rsi.py status --skill rsi
 
 [从任务记录到验收的操作示例](plugins/core-stack/skills/rsi/references/workflow.md) · [通用反馈协议](plugins/core-stack/skills/rsi/references/utility.md) · [可回滚发布](plugins/core-stack/skills/rsi/references/releases.md)
 
-## 知识检索 V1.2 与复盘
+## 知识检索 V1.4 与复盘
+
+已核实的归档页可按条目编号直达，见 [知识复用与对照](plugins/core-stack/skills/learn/references/effects.md)。原来的[阶段显存检查](plugins/gpu-infer-kit/skills/ai-infra/references/memory-phases.md)、[算子验收](plugins/gpu-infer-kit/skills/kernel-dev/references/validation.md)和[模型服务检查](plugins/gpu-infer-kit/skills/tecovllm-workflow/references/smoke.md)都可使用同一套效果记录。
 
 支持[整个飞书 Wiki 空间的本机加密增量备份](plugins/core-stack/skills/kb-search/references/space-backup.md)。从空间根目录发现新增分类，按修订和资源摘要更新。完成归档后记录备份版本。可以在没有飞书服务、原始资料目录和在线索引的情况下，从独立密钥与版本仓库恢复到新目录并重建检索。
 

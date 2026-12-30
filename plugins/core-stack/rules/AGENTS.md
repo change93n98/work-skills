@@ -11,3 +11,5 @@
 仅实际使用该发行包中的技能时，在开始前用本机 `~/.codex/rsi-auto/scripts/rsi_auto.py start --client agy <实际 SKILL.md>` 取编号。使用系统 Python 3 加 `-I -B`。其他来源、只读浏览、测试探针、复盘记账本身和用户要求跳过的任务不记录。宿主已有同一任务回执则直接复用。
 
 结束用同一脚本 `finish passed <编号>`，按实际改为 failed 或 blocked。可传本次已获准证据 `--sample`、`--artifact`、`--findings`，单任务绑定，缺证据只留回执。需要查证知识时用同目录 knowledge.py collect 和 kb-search 的 --review-task。禁止传入对话、命令、凭据或业务正文，记录失败不影响原任务。复核只生成私人待审建议。
+
+实际采用已核实知识时，在同一生产者的 finish 上附 `--used 条目ID` 和样本、产物。有固定口径的实测数据时加 `--effect 验收文件`。历史回放或受控样例注明 `--mode replay` 或 `--mode fixture`。仅命中不算采用。缺少可比证据时不估算收益。

@@ -183,6 +183,7 @@ def managed_rules(old):
         "- 开始前执行 "+tool+' start "实际的 SKILL.md 完整路径"。同批可传多个路径，保存每个 auto 编号，每次使用只登记一次。',
         "- 结束前执行 "+tool+" finish passed auto-编号。实际失败或阻塞改用 failed 或 blocked。可附 --retries N、--corrections N。未知值省略。",
         "- 有本次明确授权的可验证产物时，用 --artifact 文件。独立样本用 --sample 文件。结构化问题用 --findings 文件，并按知识复盘流程交给 collect。无报告但有明确异常时可传 --issue 短分类码。证据只绑定单个所属任务。没有实证时仅留回执。",
+        "- 收尾自动记录用时和状态。实际复用已在线核实的旧知识时，在同一生产者的 finish 上附 --used 条目ID、--sample 原始输入和 --artifact 验证产物。存在独立对照时附 --effect 验收文件，参见 learn/references/effects.md。回放与样例分别用 --mode replay 或 fixture。仅命中、未复用或无证据时不声明收益。",
         "- 不传对话、命令、凭据、业务正文，不自动发布或推送。收到 review 时检查复核项。记录失败不阻塞原任务。", END])
     if BEGIN not in old and END not in old:
         return old + ("\n" if old else "") + block + "\n"

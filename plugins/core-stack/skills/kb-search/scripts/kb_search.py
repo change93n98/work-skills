@@ -533,6 +533,8 @@ def render(report):
                 print("  ", hit["path"], f"L{hit['line']}" if hit.get("line") else "")
             if hit.get("url"):
                 print("  ", hit["url"])
+            if hit.get("reuse_item"):
+                print("   Reviewed item",hit["reuse_item"])
             print("  ", hit["excerpt"])
             for other in hit.get("related",[]):
                 print("   Related:",other["title"],other["url"])
@@ -554,6 +556,7 @@ def main():
     p.add_argument("--review-task", default=os.environ.get("KB_REVIEW_TASK"),
                    help="associate a non-sensitive knowledge need with this local review ID")
     p.add_argument("--no-review", action="store_true", help="skip knowledge review for this query")
+    p.add_argument("--reuse-item",help="read a reviewed item at its recorded revision from one named space")
     p.add_argument("--related", type=int, choices=range(1,11), default=0,
                    help="offer up to N in-scope reading hints per verified hit")
     a = p.parse_args()
@@ -570,15 +573,30 @@ def main():
         if a.list:
             print(json.dumps({k: v["type"] for k, v in sources.items()}, ensure_ascii=False))
             return 0
-        q = compact(a.query or "")
-        if not q or len(q) > 256:
-            p.error("query must contain 1-256 characters")
-        if len(a.prefer) > 128:
-            p.error("preference too long")
-        report = search(sources, q, a.source or config.get("default_sources") or ["local"], a.limit, a.verify, a.version, a.prefer, a.related)
+        if a.reuse_item:
+            if (a.query or a.offline or a.prefer or a.version or a.related or a.config!=CONFIG
+                    or len(a.source or [])!=1 or a.source[0] not in sources):
+                p.error("choose one configured space with --source and omit other query filters")
+            import kb_reuse
+            report=kb_reuse.read(Path.home()/'.codex/rsi-state',sources[a.source[0]],a.source[0],a.reuse_item)
+        else:
+            q = compact(a.query or "")
+            if not q or len(q) > 256:
+                p.error("query must contain 1-256 characters")
+            if len(a.prefer) > 128:
+                p.error("preference too long")
+            report = search(sources, q, a.source or config.get("default_sources") or ["local"], a.limit, a.verify, a.version, a.prefer, a.related)
+            if not a.offline and a.config==CONFIG and a.review_task and not a.no_review:
+                try:
+                    import kb_reuse
+                    kb_reuse.annotate(report,Path.home()/'.codex/rsi-state')
+                except (OSError,KeyError,ValueError,TypeError,sqlite3.Error,ImportError):
+                    print("Local reference hints unavailable",file=sys.stderr)
     except SearchError as exc:
         p.error(str(exc))
-    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, sqlite3.Error, kb_catalog.ET.ParseError, ImportError):
+        if a.reuse_item:
+            p.error("reference not confirmed, use a scoped query to check the current source")
         p.error("Check the trusted configuration at " + str(a.config))
     if not a.no_review and (a.review_task or (not a.offline and a.config == CONFIG)):
         try:
