@@ -1,4 +1,4 @@
-"""Learn 0.8. Local proposals for a session or one exact task."""
+"""Learn 0.9. Local proposals for a session or one exact task."""
 from pathlib import Path
 import argparse
 import json
@@ -26,7 +26,7 @@ def escape(text):
 def render(result):
     counts=result['counts']
     title="指定任务" if result['scope']=='task' else "整次会话"
-    lines=[f"# Learn V0.8 · {title}", "",
+    lines=[f"# Learn V0.9 · {title}", "",
            f"共 {len(result['tasks'])} 个任务，知识记录 {counts['knowledge']} 条（关联既有记录 {counts['linked']} 条），新增技能建议 {counts['skills']} 条。本次复盘只生成本机报告。",""]
     for t in result['tasks']:
         state={'passed':'完成','blocked':'受阻','failed':'失败'}[t['status']]
@@ -181,6 +181,9 @@ def save(result,state,directory):
 def main(argv=None):
     argv=sys.argv[1:] if argv is None else argv
     import learn_feedback
+    if argv and argv[0]=='ablate':
+        import ablation
+        return ablation.main(argv[1:])
     if argv and argv[0]=='effects':
         import learn_effects
         return learn_effects.main(argv[1:])
@@ -208,7 +211,7 @@ def main(argv=None):
             return learn_archive.main(argv[1:])
         except kb_search.SearchError as exc:
             sys.exit("Archive provider unavailable: "+str(exc))
-    parser=argparse.ArgumentParser(description=__doc__,epilog="Other subcommands: effects, links, impact, archive, backup, feedback.")
+    parser=argparse.ArgumentParser(description=__doc__,epilog="Other subcommands: ablate, effects, links, impact, archive, backup, feedback.")
     parser.add_argument("mode",choices=("session","task"),nargs="?",default="session")
     parser.add_argument("id",nargs="?")
     parser.add_argument("--input",metavar="JSON",help="learn-session/0.1 file or - for stdin")

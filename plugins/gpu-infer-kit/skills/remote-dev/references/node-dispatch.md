@@ -41,7 +41,7 @@ printf 'conda_env=%s\n' "${CONDA_DEFAULT_ENV:-unknown}"
 EOF
 ```
 
-环境确认后，用主文件第 5 节模板在同一容器内启动后台任务，记录容器 PID、日志及产物路径。
+环境确认后，用[长任务启动模板](exec-and-monitor.md#长任务启动模板)在同一容器内启动后台任务，记录容器 PID、日志及产物路径。
 SSH 返回成功或打印 PID 仅证明启动命令执行了；任务完成仍需在 B 检查进程、日志和退出状态。
 后续监控继续由 A 沿同一路由连接 B，参照 `exec-and-monitor.md`。
 

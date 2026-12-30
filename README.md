@@ -1,4 +1,8 @@
-# Work Skills v0.6
+# Work Skills v0.7
+
+5 个插件、25 个技能保留原名。先用 `python -I -B scripts/rsi.py reduce --out ../skill-inventory` 检查重复与可执行规则。再按[三组消融实验](plugins/core-stack/skills/rsi/references/ablation.md)比较原说明、精简说明和仅公共约束。先锁定输入和验收标准，分别看实际 Token、时间和错误，实验不会自动删改技能。
+
+[公共对照工具](scripts/shared/run_comparison.py)同时服务跨层分析与算子验收。原有命令继续可用。[任务状态核验](plugins/gpu-infer-kit/tools/job-status.md)可检查后台任务的退出状态与产物证据。
 
 用 `python -I -B scripts/rsi.py effects report` 查看[知识复用和技能改进的效果](plugins/core-stack/skills/learn/references/effects.md)。普通任务按版本汇总耗时、失败、重试和纠正。独立验收允许自动配对并分开统计时间变化、修复错误和新增错误。实战、历史回放与模拟样例分开报告。
 
@@ -18,7 +22,7 @@
 
 已有 trace 可直接用 `llm-prof`。需要手册或历史依据时由 `kb-search` 查证。复验后用 `/learn task` 提炼知识和可重复的执行步骤，分别审核。完整用法见 [AI Infra 工具与离线检查](plugins/gpu-infer-kit/README.md)。
 
-## Learn V0.8 · 从任务中学习
+## Learn V0.9 · 从任务中学习
 
 配置[本机归档规则](plugins/core-stack/skills/learn/references/curation.md)后，`/learn` 同时检查标题、词组、实战目录、修订和历史处理记录。相似案例先建议补充，已有完整记录则直接复用。遇到多个候选或目录不可验证时暂停推广。没有规则时继续使用原有单条复盘。
 
@@ -36,7 +40,7 @@ python scripts/rsi.py learn archive status
 
 [跨任务反馈](plugins/core-stack/skills/learn/references/impact.md)分别跟踪资料检索、实际复用、后续效果和技能改进。用 `python scripts/rsi.py learn impact report` 查看结果。任务收尾只关联已核实的引用，用户和 Agent 需要根据真实产物确认应用及效果。历史重放、独立实战和模拟测试分开统计，回归证据在下一轮复核中单独提示。
 
-## RSI 1.4 · 跨技能改进
+## RSI 1.5 · 跨技能改进
 
 用[多技能验收](plugins/core-stack/skills/rsi/references/portfolio.md)检查每个生产者的样本、产物和回归条件。通用变更可显式指定涉及的技能与最低覆盖数。重复样本、受控样例和未验证的回执不增加独立历史样本数。多组性能结果可用[配对检查](plugins/core-stack/skills/verify-numbers/references/paired.md)核对主指标与保护项。
 

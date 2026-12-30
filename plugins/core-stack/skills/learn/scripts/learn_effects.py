@@ -15,6 +15,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from learn_input import label, read_data, readonly, require, rsi
 import learn_impact as impact
 import task_result
+sys.path.insert(0,str(Path(__file__).resolve().parents[5]/'scripts/shared'))
+from ws_sampling import center_spread, time_margin
 
 KINDS={'live':'observed','fixture':'synthetic','replay':'replay'}
 DEFAULT=Path.home()/'.codex/rsi-state'
@@ -103,11 +105,11 @@ def document(data,record):
             and all(isinstance(v,str) and SLUG.fullmatch(v) for d in (expected,observed) for v in d.values()),
             'all expected checks need a decision')
     errors=sorted(rsi.fingerprint(k) for k in expected if observed[k]!=expected[k])
-    center=median(times)
+    center,mad=center_spread(times)
     return dict(protocol=data['protocol'],target=data['target'],role=data['role'],
                 conditions=rsi.fingerprint([data['controls_sha256'],data['judge_sha256'],expected,
                                             sorted(guards),len(times)]),
-                trials=len(times),median_ns=center,mad_ns=median(abs(t-center) for t in times),
+                trials=len(times),median_ns=center,mad_ns=mad,
                 checks=len(expected),errors=errors,guarded=all(guards.values()),digest=rsi.fingerprint(data))
 
 
@@ -166,7 +168,7 @@ def source(current,before,edges):
 
 def compare(before,after):
     old,new=before['median_ns'],after['median_ns']
-    margin=max(0.05*old,2*before['mad_ns'],2*after['mad_ns'])
+    margin=time_margin(old,before['mad_ns'],after['mad_ns'])
     saved=old-new
     fixed=len(set(before['errors'])-set(after['errors']))
     introduced=len(set(after['errors'])-set(before['errors']))

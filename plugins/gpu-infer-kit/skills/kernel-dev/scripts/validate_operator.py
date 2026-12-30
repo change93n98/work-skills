@@ -18,7 +18,7 @@ def module(name,file):
 
 # Resolve the two installed helpers relative to the real skill, never from an input.
 numeric=module('numeric_evidence',ROOT/'check_tensor.py')
-timing=module('timing_evidence',ROOT.parents[1]/'ai-infra/scripts/compare_runs.py')
+timing=module('timing_evidence',ROOT.parents[4]/'scripts/shared/run_comparison.py')
 
 
 def require(test):

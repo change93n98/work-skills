@@ -287,6 +287,12 @@ def render(report):
             lines.append(f"- {LABELS[row['action']]} · {label} · {where}{flag}")
             if key == "review":
                 lines.extend(["  - 保护 " + row["keep"], "  - 验收 " + row["test"]])
+    if "ablation" in report:
+        lines += ["", "## 消融结果核对", "",
+                  "只关联给定实验。声明的节选要核实范围，未匹配的版本不转用结果。", ""]
+        for row in report["ablation"]["rows"]:
+            lines.append(f"- {row['skill']} · {row['task']} · {row['binding']} · "
+                         f"输入减少 {row['input_pct']:.2f}% · {row['observed']} · {row['action']}")
     return "\n".join(lines) + "\n"
 
 
@@ -297,6 +303,9 @@ def main(argv=None):
     p.add_argument("--ledger", type=Path, help="optional read-only RSI ledger.sqlite3")
     p.add_argument("--plan", type=Path, help="source-bound review annotations, never edits")
     p.add_argument("--handoff", metavar="SKILL", help="export one reviewed producer for RSI review")
+    p.add_argument("--study", type=Path, help="completed, private ablation directory")
+    p.add_argument("--pin", help="previously recorded study fingerprint")
+    p.add_argument("--spec", type=Path, help="original private experiment, for declared entry hashes")
     a = p.parse_args(argv)
     try:
         root, dest = a.repo.expanduser().resolve(), a.out.expanduser().resolve()
@@ -304,6 +313,11 @@ def main(argv=None):
                 "keep reports outside the repository")
         require(not dest.exists(), "choose a new output directory")
         result, sizes = scan(root, a.ledger.expanduser() if a.ledger else None)
+        require(bool(a.study)==bool(a.pin) and (not a.spec or a.study), "select both study and pin")
+        if a.study:
+            import ablation
+            result["ablation"] = ablation.for_audit(result, a.study, a.pin,
+                                                     ablation.load(a.spec) if a.spec else None)
         if a.plan:
             assess(result, sizes, read(a.plan))
         packet = handoff(result, a.handoff) if a.handoff else None

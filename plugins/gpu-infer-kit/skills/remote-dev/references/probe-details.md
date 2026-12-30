@@ -40,3 +40,17 @@ ssh <别名> 'df -h <路径>; findmnt -no SOURCE,FSTYPE <路径>; hostname'
 ```
 
 同一路径在多台节点上落在同一个文件系统（gpfs/nfs/ceph 等）时，**同一路径在多节点可见**——不能用路径推断结果出自哪台节点，必须用 `hostname` 确认。
+
+## 远端身份及 Docker 只读检查
+
+```bash
+ssh -o BatchMode=yes -o ConnectTimeout=15 <别名> '
+  echo "=== 卡型 ==="; command -v nvidia-smi; command -v teco-smi; ls /opt/tecoai/bin/teco-smi 2>/dev/null
+  echo "=== docker ==="; docker --version 2>&1
+  echo "=== 身份 ==="; hostname; whoami; echo "$HOME"
+  echo "=== 容器 ==="; docker ps -a --format "table {{.Names}}\t{{.Image}}\t{{.Status}}" 2>&1 | head -40
+  echo "=== 进程概览 ==="; ps -eo pid,etime,pcpu,comm --sort=-pcpu 2>/dev/null | head -12
+'
+```
+
+Docker 无权限时仅在已有授权范围内检查可用的非交互权限，不代装软件。容器里验证 NVIDIA 环境时，在已选 Python 环境检查 CUDA 可用性、卡数与实际设备编号，保留容器端退出码。

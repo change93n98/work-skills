@@ -6,6 +6,7 @@ import sys
 
 TOOLS=Path(__file__).resolve().parents[1]/'plugins/core-stack/skills/rsi/scripts'
 STAGES={'learn':str(TOOLS.parent.parent/'learn/scripts/learn.py'),
+        'ablate':'ablation.py',
         'effects':str(TOOLS.parent.parent/'learn/scripts/learn_effects.py'),
         'knowledge':str(Path(__file__).resolve().with_name('knowledge.py')),
         'review':'rsi.py','trial':'trial.py','release':'release.py',

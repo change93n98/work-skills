@@ -1,6 +1,6 @@
 # 算子验收证据
 
-在本技能目录执行 `python -I -B scripts/validate_operator.py evidence.json`。验收器复用[数值检查](correctness.md)和同一插件的 [A/B 计时对照](../../ai-infra/references/comparison.md)，不运行待测代码。下例是字段示意，替换为真实证据后再使用。
+在本技能目录执行 `python -I -B scripts/validate_operator.py evidence.json`。验收器复用[数值检查](correctness.md)和发行包的[受控对照工具](../../../../../scripts/shared/run_comparison.py)，不运行待测代码。下例是字段示意，替换为真实证据后再使用。
 
 ```json
 {

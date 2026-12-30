@@ -4,6 +4,8 @@ Use the narrowest skill that matches the available evidence. For a symptom spann
 
 ## Start with the symptom
 
+The diagnostic and operator entry points use the same [controlled comparison](../../scripts/shared/run_comparison.py). Keep the runtime tree together. For completed or interrupted jobs, check [process, exit and artifact evidence](tools/job-status.md) before reporting success.
+
 | Question | Skill and evidence | Offline helper |
 |---|---|---|
 | Where does a request fail? Why did quantization change outputs? | [ai-infra](skills/ai-infra/SKILL.md) suggests local search terms with `plan_lookup.py` and compares the first failing boundary with a working control. | [Request path](skills/ai-infra/references/request.md) and [accuracy](skills/ai-infra/references/accuracy.md) |
